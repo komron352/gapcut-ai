@@ -55,6 +55,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
+    Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -62,7 +63,7 @@ from aiogram.types import (
     WebAppInfo,
     FSInputFile,
 )
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from starlette.background import BackgroundTask
@@ -462,8 +463,18 @@ async def my_videos_handler(callback: CallbackQuery):
     )
 
 
+TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL", "").strip().rstrip("/")
+if not TELEGRAM_WEBHOOK_URL:
+    render_external_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if render_external_url.startswith("https://"):
+        TELEGRAM_WEBHOOK_URL = render_external_url + "/telegram/webhook"
+TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip()
+if not TELEGRAM_WEBHOOK_SECRET:
+    TELEGRAM_WEBHOOK_SECRET = hashlib.sha256((BOT_TOKEN + ":gapcut-webhook").encode()).hexdigest()
+
+
 async def run_polling_forever():
-    """Telegram polling that never takes the HTTP API down with it."""
+    """Local-development fallback only; Render production uses Telegram webhooks."""
     while True:
         try:
             await bot.delete_webhook(drop_pending_updates=False)
@@ -471,9 +482,12 @@ async def run_polling_forever():
             return
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logger.exception("Telegram polling stopped, restarting in 5 s")
-            await asyncio.sleep(5)
+        except Exception as error:
+            if error.__class__.__name__ == "TelegramConflictError":
+                logger.critical("Telegram polling conflict: another process is using this BOT_TOKEN. Stop the other poller; HTTP API remains available.")
+                return
+            logger.exception("Telegram polling stopped, restarting in 15 s")
+            await asyncio.sleep(15)
 
 
 # =========================================================
@@ -4502,17 +4516,30 @@ async def lifespan(app_instance):
     AVAILABLE_FONTS = await asyncio.to_thread(detect_fonts)
     logger.info("Fonts with Tajik letters: %s", [f["family"] for f in AVAILABLE_FONTS])
 
-    polling_task = asyncio.create_task(run_polling_forever())
-    cleanup_task = asyncio.create_task(cleanup_loop())
+    polling_task = None
+    if TELEGRAM_WEBHOOK_URL:
+        try:
+            await bot.set_webhook(url=TELEGRAM_WEBHOOK_URL, secret_token=TELEGRAM_WEBHOOK_SECRET, allowed_updates=dp.resolve_used_update_types(), drop_pending_updates=False)
+            logger.info("Telegram webhook configured: %s", TELEGRAM_WEBHOOK_URL)
+        except Exception:
+            logger.exception("Could not configure Telegram webhook")
+    else:
+        logger.warning("No public HTTPS webhook URL found; using local polling fallback")
+        polling_task = asyncio.create_task(run_polling_forever())
 
+    cleanup_task = asyncio.create_task(cleanup_loop())
     logger.info("GAPCUT AI %s starting on port %s", VERSION, PORT)
     try:
         yield
     finally:
-        for task in (polling_task, cleanup_task):
+        tasks = [cleanup_task] + ([polling_task] if polling_task else [])
+        for task in tasks:
             task.cancel()
             with suppress(asyncio.CancelledError, Exception):
                 await task
+        with suppress(Exception):
+            if TELEGRAM_WEBHOOK_URL:
+                await bot.delete_webhook(drop_pending_updates=False)
         with suppress(Exception):
             await bot.session.close()
         shutil.rmtree(BASE_DIR, ignore_errors=True)
@@ -4528,6 +4555,23 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
+
+
+@app.post("/telegram/webhook")
+async def telegram_webhook(request: Request):
+    supplied_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not hmac.compare_digest(supplied_secret, TELEGRAM_WEBHOOK_SECRET):
+        raise HTTPException(status_code=403, detail="Invalid Telegram webhook secret")
+    try:
+        payload = await request.json()
+        update = Update.model_validate(payload, context={"bot": bot})
+        await dp.feed_update(bot, update)
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Telegram webhook update failed")
+        raise HTTPException(status_code=500, detail="Webhook update failed")
+    return {"ok": True}
 
 
 @app.get("/")
