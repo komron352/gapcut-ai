@@ -4538,9 +4538,6 @@ async def lifespan(app_instance):
             with suppress(asyncio.CancelledError, Exception):
                 await task
         with suppress(Exception):
-            if TELEGRAM_WEBHOOK_URL:
-                await bot.delete_webhook(drop_pending_updates=False)
-        with suppress(Exception):
             await bot.session.close()
         shutil.rmtree(BASE_DIR, ignore_errors=True)
 
