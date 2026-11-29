@@ -5000,9 +5000,15 @@ async def run_ai_agents(
         return result
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Агентҳо вақти зиёд гирифтанд. Боз кӯшиш кунед.")
-    except Exception:
+    except Exception as error:
         logger.exception("Multi-agent pipeline failed")
-        raise HTTPException(status_code=502, detail="Ҳангоми кори агентҳои AI хато рӯй дод.")
+        # Return a concise actionable provider error instead of hiding every
+        # quota/model failure behind the same generic message.
+        detail = " ".join(str(error).split())[:1200]
+        raise HTTPException(
+            status_code=502,
+            detail=f"Агентҳои AI натавонистанд ҷавоб гиранд: {detail}",
+        )
 
 
 @app.post("/api/images/generate")
