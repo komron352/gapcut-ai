@@ -82,7 +82,7 @@ nav.brandly-nav button.big i svg{width:35px;height:35px;stroke:white;fill:white;
 nav.brandly-nav button.big span{color:#f7f1ff;font-weight:850}
 body{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 112px)!important}
 .studio-cover{display:flex!important;align-items:center;gap:9px;min-height:100px;padding:11px 0!important}
-.cover-samples{position:relative;flex:0 0 88px;height:76px;margin-left:2px}
+.cover-samples{position:relative;flex:0 0 132px;width:132px;height:104px;margin-left:0;display:flex;align-items:center;justify-content:center}.cover-samples img{display:block;width:132px;height:104px;object-fit:contain;filter:drop-shadow(0 7px 13px #0008)}
 .cover-samples .sample{position:absolute;bottom:3px;width:45px;height:67px;border-radius:9px;border:1.5px solid #eee6f4;box-shadow:0 4px 10px #0006;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:4px 2px;color:white;text-align:center;overflow:hidden}
 .cover-samples .sample b{font-size:8px;line-height:1.05;text-shadow:0 2px 4px #000}.cover-samples .sample small{font-size:5px;font-weight:900;letter-spacing:.2px;text-shadow:0 2px 4px #000}
 .cover-samples .sample-one{left:2px;transform:rotate(-12deg);background:linear-gradient(155deg,#b72c3b 0%,#36121f 45%,#0d1019 100%)}
@@ -91,7 +91,7 @@ body{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 112px)!important}
 .studio-cover>b{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:clamp(14px,4vw,18px);position:relative;z-index:1}
 .studio-cover>b small{font-size:clamp(11px,3.1vw,13px);line-height:1.25;color:#93899f;font-weight:500}
 .studio-cover em{flex:none;font-size:9px;letter-spacing:.6px;padding:5px 7px}.studio-cover>span:last-child{font-size:22px;padding-right:6px}
-@media(max-width:390px){nav.brandly-nav{padding-left:4px;padding-right:4px}nav.brandly-nav button{font-size:10px}.cover-samples{flex-basis:82px}.studio-cover{gap:7px}}
+@media(max-width:390px){nav.brandly-nav{padding-left:4px;padding-right:4px}nav.brandly-nav button{font-size:10px}.cover-samples{flex-basis:112px;width:112px;height:92px}.cover-samples img{width:112px;height:92px}.studio-cover{gap:7px}}
 </style>
 </head>
 <body>
@@ -113,7 +113,7 @@ body{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 112px)!important}
     <h2 id="studioT"></h2>
     <button class="hero studio-hero" id="studioNewBtn"><span><b id="studioNewT"></b><small id="studioNewS"></small><span class="studio-cta" id="studioCta">Смонтировать <i>→</i></span></span><span class="studio-thumb"><span>▶</span></span></button>
     <div class="row"><b id="studioMoreT"></b></div>
-    <a class="item studio-cover" href="photo.html?mode=cover"><div class="cover-samples" aria-hidden="true"><span class="sample sample-one"><b>ТОП 5</b><small>СОВЕТОВ</small></span><span class="sample sample-two"><b>AI VIDEO</b><small>НОВЫЙ УРОВЕНЬ</small></span><span class="sample sample-three"><b>ВАУ!</b><small>РЕЗУЛЬТАТ</small></span></div><b><span id="coverT"></span><small id="coverS"></small></b><em>NEW</em><span>›</span></a>
+    <a class="item studio-cover" href="photo.html?mode=cover"><div class="cover-samples" aria-hidden="true"><img src="assets/cover-samples.webp" alt=""></div><b><span id="coverT"></span><small id="coverS"></small></b><em>NEW</em><span>›</span></a>
   </section>
   <section class="tab" id="t-res">
     <h2 id="resT"></h2>
