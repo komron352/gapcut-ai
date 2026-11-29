@@ -4644,16 +4644,6 @@ def _compose_cover_image(image_bytes, title):
         resampling = getattr(Image, "Resampling", Image).LANCZOS
         image = image.resize((1080, 1920), resampling).convert("RGBA")
 
-        # A soft full-width cinematic fade hides stray model artifacts in the title-safe zone.
-        fade = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        fade_draw = ImageDraw.Draw(fade)
-        fade_start = 900
-        for fy in range(fade_start, image.height):
-            t = (fy - fade_start) / max(1, image.height - fade_start)
-            alpha = int(205 * (t ** 1.35))
-            fade_draw.line((0, fy, image.width, fy), fill=(3, 5, 14, alpha))
-        image = Image.alpha_composite(image, fade)
-
         title = " ".join(str(title).split())[:90]
         overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
@@ -4788,19 +4778,33 @@ async def generate_flux_cover(
         raise HTTPException(status_code=400, detail="Акси воридшуда хонда нашуд.")
 
     prompt = (
-        "Create a premium, photorealistic, high-impact YouTube-thumbnail-inspired vertical cover, 9:16. "
-        "Use input_image_0 as the exact identity reference. Preserve the person's recognizable face, facial "
-        "proportions, hairstyle, skin tone, age, body shape and original clothing. Never change their identity. "
-        f"Understand the topic from this headline: {title}. Create one clear cinematic visual story that communicates "
-        "the topic instantly. Make the person large, expressive and sharply separated from the background, "
-        "with dramatic studio key light, colored rim lighting, rich contrast, atmospheric depth and premium grading. "
-        "Compose the subject in the upper half and leave the lower-middle area simple, dark, clean and uncluttered "
-        "for a separate large 3D headline to be added later. "
-        "IMPORTANT: the entire image must contain absolutely no writing of any kind: no text, no letters, no numbers, "
-        "no words, no pseudo-writing, no gibberish, no typography, no logos, no watermarks, no subtitles, no labels, "
-        "no signs, no shop signs, no billboards, no interface screens, no posters, no license-plate characters. "
-        "If a screen, billboard or sign would normally appear, show only abstract light, color or nonverbal imagery. "
-        "Do not add any extra captions or decorative text. Keep the background visually clean and realistic."
+        "Create a spectacular, photorealistic, professionally art-directed YouTube thumbnail in vertical 9:16. "
+        "This is an image-to-image enhancement of the uploaded photo, NOT a new character design. "
+        "The person in input_image_0 is the main subject and must remain the SAME person: preserve their exact "
+        "face, eyes, nose, mouth, jawline, facial hair, hairstyle, hair length, hair color, skin tone, age, "
+        "body proportions, gender presentation and clothing. Do not add wigs, bangs, hats, makeup or accessories. "
+        "Do not beautify into another person or reinterpret the portrait. Keep identity and appearance unchanged. "
+        f"Use this exact headline as the creative brief and infer its subject: {title}. "
+        "FIRST identify the headline's real topic and intent. THEN build a specific, richly detailed environment "
+        "that visually explains that topic at a glance. Choose 3 to 5 relevant physical objects, tools, symbols, "
+        "or environmental details that genuinely belong to that subject; integrate them naturally into the scene. "
+        "For video editing, use a cinematic editing workstation, camera, lens, clapperboard, film strips and "
+        "subtle editing timeline elements. For AI topics, use a glowing neural processor, intelligent data "
+        "networks, holographic interfaces and luminous particles. For business or money, use relevant real-world "
+        "business objects, a modern workspace, charts as abstract shapes and premium architectural details. "
+        "For travel, use recognizable destination scenery, transport and environmental landmarks. "
+        "These are examples only: select objects that match THIS headline, never add unrelated props. "
+        "The background must be visually rich from edge to edge, with a clear location, depth, atmosphere, "
+        "foreground and background layers. NEVER use a plain black studio, empty black void, blank wall, "
+        "or large empty dark area. Use cinematic environmental lighting, dramatic perspective, realistic "
+        "materials, rich color, controlled neon accents, sharp details and premium color grading. "
+        "Keep the person's face unobstructed and make the person large and prominent. "
+        "Reserve only a modest, naturally darker area behind the lower-middle headline position; the actual "
+        "scene and its relevant objects must remain visible there. "
+        "Do not render any text at all: no letters, words, numbers, pseudo-text, gibberish, captions, labels, "
+        "logos, watermarks, signs, billboards, readable screens, posters or typography. Screens may show only "
+        "abstract graphics without characters. The only readable text will be composited later by GAPCUT. "
+        "The result must look like an expensive, bold, topic-specific YouTube thumbnail, not a generic portrait."
     )
     endpoint = (
         "https://api.cloudflare.com/client/v4/accounts/"
