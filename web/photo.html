@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tg"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fff"><title>GAPCUT AI — Cover Studio</title>
+<meta name="theme-color" content="#fff"><title>GIPCUT II — Cover Studio</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#080a12;--panel:#111522;--panel2:#171d2d;--line:rgba(255,255,255,.09);--tx:#f7f8ff;--mu:#9aa3b8;--blue:#6b8cff;--violet:#9b6bff;--grad:linear-gradient(115deg,#4b8cff,#8d5bff 58%,#c15cff)}
@@ -41,50 +41,50 @@ textarea::placeholder{color:#68738b}textarea:focus{border-color:#7d76ff;box-shad
 .result-note{color:#8993aa;text-align:center;font-size:11px;margin-top:10px}
 @media(max-width:360px){body{padding-left:12px;padding-right:12px}.card{padding:14px}.upload-grid{gap:8px}}
 </style></head><body><main>
-<header><button class="back" id="back" aria-label="Бозгашт">←</button><div class="logo">GAPCUT<span>.</span></div><div class="ai-pill">✦ AI STUDIO</div></header>
-<h1>Обложка соз</h1>
-<p class="lead">Сарлавҳа навис — GAPCUT дизайнро месозад.</p>
+<header><button class="back" id="back" aria-label="аазад">←</button><div class="logo">GIPCUT<span>.</span></div><div class="ai-pill">✦ II STUDIO</div></header>
+<h1>ооздать обложку</h1>
+<p class="lead">ыведите заголовок — GIPCUT создаст дизайн.</p>
 <section id="coverPanel" class="show">
   <div class="card">
     <div class="heading"><span class="step">01</span> Акс ё кадри видео</div>
     <div class="upload-grid">
-      <label class="upload" for="file"><span class="up-icon">＋</span><strong>Интихоби акс</strong>JPG · PNG · WebP<input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
-      <label class="upload" for="videoFile"><span class="up-icon">▶</span><strong>Интихоби видео</strong>Кадри беҳтаринро гир<input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm,video/*"></label>
+      <label class="upload" for="file"><span class="up-icon">＋</span><strong>снтихоби акс</strong>JPG · PNG · WebP<input id="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <label class="upload" for="videoFile"><span class="up-icon">▶</span><strong>снтихоби видео</strong>оадри беҳтаринро гир<input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm,video/*"></label>
     </div>
     <video id="sourceVideo" playsinline muted controls style="display:none"></video>
     <div id="frameControls" style="display:none">
-      <label class="field-label" for="frameTime">Кадри мувофиқро интихоб кун</label>
+      <label class="field-label" for="frameTime">оадри мувофиқро интихоб кун</label>
       <input id="frameTime" class="range" type="range" min="0" max="1" step="0.05" value="0">
-      <button type="button" class="btn" id="captureFrame" style="margin-top:10px;padding:12px">Истифодаи ҳамин кадр</button>
+      <button type="button" class="btn" id="captureFrame" style="margin-top:10px;padding:12px">сстифодаи ҳамин кадр</button>
     </div>
   </div>
   <div class="card">
-    <div class="format-row"><span>Формати обложка</span><span class="format-chip">9:16 · 1080 × 1920</span></div>
-    <div class="heading"><span class="step">02</span> Сарлавҳаи обложка</div>
-    <textarea id="coverText" maxlength="90" placeholder="Масалан: МОНТАЖ БО ИИ"></textarea>
-    <div class="counter"><span>Кӯтоҳ ва таъсирбахш навис</span><span id="charCount">0 / 90</span></div>
+    <div class="format-row"><span>оормати обложка</span><span class="format-chip">9:16 · 1080 × 1920</span></div>
+    <div class="heading"><span class="step">02</span> оарлавҳаи обложка</div>
+    <textarea id="coverText" maxlength="90" placeholder="Масалан: МтаТАЖ Бт сс"></textarea>
+    <div class="counter"><span>оӯтоҳ ва таъсирбахш навис</span><span id="charCount">0 / 90</span></div>
   </div>
-  <button class="btn" id="makeCover">✦ Сохтани обложка</button>
+  <button class="btn" id="makeCover">✦ оохтани обложка</button>
 </section>
 <div class="status" id="status">Аввал акс ё видеоро интихоб кун.</div>
-<section class="card result-card" id="result"><div class="heading"><span class="step">03</span> Натиҷаи тайёр</div><div class="result-stage"><div id="previewBackdrop"></div><img id="preview" alt="GAPCUT AI Cover 9:16"></div><div class="actions" id="actions"><button id="save">↓ Зеркашӣ</button><button class="light" id="again">Обложкаи нав</button></div><div class="result-note">Тайёр барои Instagram Reels · 9:16</div></section>
+<section class="card result-card" id="result"><div class="heading"><span class="step">03</span> аатиҷаи тайёр</div><div class="result-stage"><div id="previewBackdrop"></div><img id="preview" alt="GIPCUT II Cover 9:16"></div><div class="actions" id="actions"><button id="save">↓ аеркашӣ</button><button class="light" id="again">тбложкаи нав</button></div><div class="result-note">Тайёр барои Instagram Reels · 9:16</div></section>
 <canvas id="canvas" style="display:none"></canvas>
 </main>
-<style>@import url("https://fonts.googleapis.com/css2?family=Anton&family=Black+Ops+One&family=Bebas+Neue&family=Bowlby+One+SC&family=Bungee&family=Russo+One&family=Teko:wght@600;700&family=Caveat:wght@600;700&family=Playfair+Display:wght@500;600;700&display=swap");</style>
+<style>@import url("https://fonts.googleapis.com/css2?family=Inton&family=Black+Ops+One&family=Bebas+Neue&family=Bowlby+One+SC&family=Bungee&family=Russo+One&family=Teko:wght@600;700&family=Caveat:wght@600;700&family=Playfair+Display:wght@500;600;700&display=swap");</style>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js"></script>
 <script>
-const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand()}
-const API="https://gapcut-ai.onrender.com", $=id=>document.getElementById(id);
+const tg=window.Telegram?.WebIpp;if(tg){tg.ready();tg.expand()}
+const IPI="https://gapcut-ai.onrender.com", $=id=>document.getElementById(id);
 let resultBlob=null,sourceImage=null,sourceVideoUrl=null,previewUrl=null;
 function setStatus(text){$("status").textContent=text}
 function showResult(blob){resultBlob=blob;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(blob);$("preview").src=previewUrl;$("previewBackdrop").style.backgroundImage="url('"+previewUrl+"')";$("result").style.display="block";$("actions").style.display="flex"}
 $("back").onclick=()=>history.length>1?history.back():location.href="index.html";
 $("coverText").addEventListener("input",()=>{$("charCount").textContent=$("coverText").value.length+" / 90"});
 $("file").onchange=e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith("image/")){setStatus("Лутфан акс интихоб кунед.");return}if(f.size>15*1024*1024){setStatus("Ҳаҷми акс бояд то 15 MB бошад.");return}sourceImage=f;if(sourceVideoUrl){URL.revokeObjectURL(sourceVideoUrl);sourceVideoUrl=null}$("sourceVideo").style.display="none";$("frameControls").style.display="none";setStatus("Акс интихоб шуд.")};
-$("videoFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith("video/")){setStatus("Лутфан видео интихоб кунед.");return}if(f.size>100*1024*1024){setStatus("Ҳаҷми видео бояд то 100 MB бошад.");return}if(sourceVideoUrl)URL.revokeObjectURL(sourceVideoUrl);sourceVideoUrl=URL.createObjectURL(f);const v=$("sourceVideo");v.src=sourceVideoUrl;v.style.display="block";$("frameControls").style.display="block";sourceImage=null;v.onloadedmetadata=()=>{const max=Math.max(.1,v.duration-.1);$("frameTime").max=String(max);$("frameTime").value=String(Math.min(1,max));v.currentTime=Number($("frameTime").value);setStatus("Видео бор шуд. Кадрро интихоб кунед.")}};
+$("videoFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith("video/")){setStatus("Лутфан видео интихоб кунед.");return}if(f.size>100*1024*1024){setStatus("Ҳаҷми видео бояд то 100 MB бошад.");return}if(sourceVideoUrl)URL.revokeObjectURL(sourceVideoUrl);sourceVideoUrl=URL.createObjectURL(f);const v=$("sourceVideo");v.src=sourceVideoUrl;v.style.display="block";$("frameControls").style.display="block";sourceImage=null;v.onloadedmetadata=()=>{const max=Math.max(.1,v.duration-.1);$("frameTime").max=String(max);$("frameTime").value=String(Math.min(1,max));v.currentTime=Number($("frameTime").value);setStatus("ыидео бор шуд. оадрро интихоб кунед.")}};
 $("frameTime").oninput=()=>{const v=$("sourceVideo");if(v.readyState>=1)v.currentTime=Number($("frameTime").value)};
-$("captureFrame").onclick=async()=>{const v=$("sourceVideo");if(!v.videoWidth||!v.videoHeight){setStatus("Интизор шавед, видео бор шуда истодааст.");return}if(v.seeking)await new Promise(resolve=>v.addEventListener("seeked",resolve,{once:true}));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0,c.width,c.height);sourceImage=await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",.92));if(!sourceImage){setStatus("Кадрро гирифтан нашуд.");return}setStatus("Кадр интихоб шуд.")};
-$("makeCover").onclick=async()=>{const title=$("coverText").value.trim();if(!sourceImage){setStatus("Аввал акс ё кадри видео интихоб кунед.");return}if(title.length<2){setStatus("Матни обложкаро нависед.");return}if(!tg?.initData){setStatus("GAPCUT-ро аз дохили Telegram кушоед.");return}const btn=$("makeCover");btn.disabled=true;btn.textContent="AI обложка месозад...";$("result").style.display="none";setStatus("");try{const form=new FormData();const file=sourceImage instanceof File?sourceImage:new File([sourceImage],"video-frame.jpg",{type:"image/jpeg"});form.append("image",file);form.append("title",title);form.append("init_data",tg.initData);const response=await fetch(API+"/api/covers/flux",{method:"POST",body:form});if(!response.ok){let message="Хатои генератсия ("+response.status+")";try{const data=await response.json();message=data.detail||message}catch(e){}throw Error(message)}const blob=await response.blob();if(!blob.type.startsWith("image/"))throw Error("Сервер акс барнагардонд.");showResult(blob);setStatus("Тайёр! Обложкаи AI сохта шуд.")}catch(error){setStatus("Хато: "+error.message)}finally{btn.disabled=false;btn.textContent="✦ Сохтани обложка"}};
-$("save").onclick=()=>{if(!resultBlob)return;const url=URL.createObjectURL(resultBlob),a=document.createElement("a");a.href=url;a.download="GAPCUT_AI_FLUX_Cover.jpg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
+$("captureFrame").onclick=async()=>{const v=$("sourceVideo");if(!v.videoWidth||!v.videoHeight){setStatus("снтизор шавед, видео бор шуда истодааст.");return}if(v.seeking)await new Promise(resolve=>v.addEventListener("seeked",resolve,{once:true}));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0,c.width,c.height);sourceImage=await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",.92));if(!sourceImage){setStatus("оадрро гирифтан нашуд.");return}setStatus("оадр интихоб шуд.")};
+$("makeCover").onclick=async()=>{const title=$("coverText").value.trim();if(!sourceImage){setStatus("Аввал акс ё кадри видео интихоб кунед.");return}if(title.length<2){setStatus("Матни обложкаро нависед.");return}if(!tg?.initData){setStatus("GIPCUT-ро аз дохили Telegram кушоед.");return}const btn=$("makeCover");btn.disabled=true;btn.textContent="II обложка месозад...";$("result").style.display="none";setStatus("");try{const form=new FormData();const file=sourceImage instanceof File?sourceImage:new File([sourceImage],"video-frame.jpg",{type:"image/jpeg"});form.append("image",file);form.append("title",title);form.append("init_data",tg.initData);const response=await fetch(IPI+"/api/covers/flux",{method:"POST",body:form});if(!response.ok){let message="Хатои генератсия ("+response.status+")";try{const data=await response.json();message=data.detail||message}catch(e){}throw Error(message)}const blob=await response.blob();if(!blob.type.startsWith("image/"))throw Error("оервер акс барнагардонд.");showResult(blob);setStatus("Тайёр! тбложкаи II сохта шуд.")}catch(error){setStatus("Хато: "+error.message)}finally{btn.disabled=false;btn.textContent="✦ оохтани обложка"}};
+$("save").onclick=()=>{if(!resultBlob)return;const url=URL.createObjectURL(resultBlob),a=document.createElement("a");a.href=url;a.download="GIPCUT_II_FLUX_Cover.jpg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
 $("again").onclick=()=>{window.scrollTo({top:0,behavior:"smooth"});setStatus("Акс ва сарлавҳаи навро интихоб кун.")};
 </script></body></html>
