@@ -101,7 +101,7 @@ body.light{--bg:#f7f4fa;--soft:#fff;--tx:#211a2b;--mu:#786e82;background:#f7f4fa
   <section class="tab" id="t-prof">
     <h2 id="profT"></h2>
     <div class="card balance-card">
-      <div class="who"><div class="pic" id="av">G</div><div class="profile-name"><b id="uname"></b><small id="uhandle"></small></div></div>
+      <div class="who"><div class="pic" id="av">G</div><div class="profile-name"><b id="uname"></b><small id="uhandle"></small></div></div><div class="tags" id="tags" hidden></div>
       <div class="balance-line"><span class="balance-symbol">◉</span><span><small id="balanceLabel">Ваш баланс</small><b><span id="balanceValue">0</span> <small>токенов</small></b></span></div>
       <button class="balance-btn" id="topupBtn">Пополнить баланс</button>
     </div>
@@ -149,7 +149,7 @@ function render(){
   $("uname").textContent=name;$("uhandle").textContent=user&&user.username?"@"+user.username:"";
   const tags=[];if(user&&user.id)tags.push(t.tgId+": "+user.id);if(user&&user.is_premium)tags.push("⭐ "+t.prem);
   $("tags").innerHTML="";tags.forEach(x=>{const s=document.createElement("span");s.className="tag";s.textContent=x;$("tags").appendChild(s)});
-  avatar($("av"),name);avatar($("topAva"),name);
+  avatar($("av"),name);
   $("supA").href=SUPPORT;$("chA").href=CHANNEL;$("telegramA").href="https://t.me/"+(user&&user.username?user.username:"aikomron");
 }
 const go=()=>{location.href=EDITOR};
