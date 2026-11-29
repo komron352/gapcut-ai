@@ -138,7 +138,7 @@ function render(){
   const tags=[];if(user&&user.id)tags.push(t.tgId+": "+user.id);if(user&&user.is_premium)tags.push("⭐ "+t.prem);
   $("tags").innerHTML="";tags.forEach(x=>{const s=document.createElement("span");s.className="tag";s.textContent=x;$("tags").appendChild(s)});
   avatar($("av"),name);avatar($("topAva"),name);
-  $("supA").href=SUPPORT;$("n4a").href=SUPPORT;$("chA").href=CHANNEL;
+  $("supA").href=SUPPORT;$("chA").href=CHANNEL;
 }
 const go=()=>{location.href=EDITOR};
 const invite=()=>{const share="https://t.me/share/url?url="+encodeURIComponent(CHANNEL)+"&text="+encodeURIComponent(L==="tg"?"Ба канали расмии GAPCUT AI ҳамроҳ шав!":"Подписывайся на официальный канал GAPCUT AI!");if(tg&&tg.openTelegramLink)tg.openTelegramLink(share);else window.open(share,"_blank","noopener")};
