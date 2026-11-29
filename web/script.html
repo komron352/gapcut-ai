@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#100d18">
+<title>GAPCUT AI — Сценарист</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#100d18;--panel:#1c1726;--line:rgba(190,177,211,.14);--tx:#f7f3ff;--mu:#a198ae;--grad:linear-gradient(115deg,#ffc13d,#f02c80 53%,#8628d6)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:radial-gradient(90% 35% at 50% 0%,#302047 0%,#100d18 75%);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+body{padding:calc(env(safe-area-inset-top,0px) + 12px) 15px calc(env(safe-area-inset-bottom,0px) + 18px)}
+main{max-width:560px;margin:0 auto;min-height:calc(100dvh - 36px);display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:13px;padding:4px 0 18px}
+.back{width:42px;height:42px;border:1px solid var(--line);border-radius:50%;background:#211a2b;color:white;font-size:23px}
+.brand{font-size:18px;font-weight:900;letter-spacing:-.4px}.brand small{display:block;font-size:12px;color:var(--mu);font-weight:500;letter-spacing:0;margin-top:2px}
+.mark{margin-left:auto;width:42px;height:42px;border-radius:14px;background:var(--grad);display:grid;place-items:center;font-size:21px}
+.intro{padding:10px 2px 17px}.eyebrow{color:#d9a9e7;font-size:11px;font-weight:850;letter-spacing:1.3px;text-transform:uppercase}
+h1{font-size:29px;line-height:1.08;margin:8px 0 8px;letter-spacing:-.8px}.intro p{font-size:14px;line-height:1.5;color:var(--mu);margin:0;max-width:420px}
+.suggestions{display:flex;gap:8px;overflow-x:auto;padding:2px 0 13px;scrollbar-width:none}.suggestions::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;border:1px solid var(--line);border-radius:99px;background:#211a2b;color:#d8cde5;padding:9px 12px;font-size:12px;font-weight:700}
+.chat{flex:1;min-height:250px;display:flex;flex-direction:column;gap:12px;padding:10px 0 16px}
+.msg{max-width:91%;padding:13px 15px;border-radius:18px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.ai{align-self:flex-start;background:linear-gradient(145deg,#211b2d,#1a1623);border:1px solid var(--line);border-bottom-left-radius:5px}
+.msg.user{align-self:flex-end;background:linear-gradient(120deg,#7233a4,#e02d83);color:#fff;border-bottom-right-radius:5px}
+.msg .who{font-size:10px;font-weight:850;letter-spacing:.6px;color:#c6a9d9;margin-bottom:5px}
+.msg.user .who{color:#ffe0f0}
+.typing{display:flex;gap:5px;align-items:center}.typing i{width:6px;height:6px;border-radius:50%;background:#c5a1dd;animation:pulse 1s infinite alternate}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}@keyframes pulse{to{opacity:.25;transform:translateY(-3px)}}
+.composer{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,#100d18 18%);padding:12px 0 calc(env(safe-area-inset-bottom,0px) + 6px)}
+.composer-box{display:flex;align-items:flex-end;gap:9px;padding:8px;border:1px solid rgba(198,175,221,.2);border-radius:23px;background:#211b2b;box-shadow:0 10px 28px #0005}
+textarea{flex:1;min-width:0;resize:none;border:0;outline:0;background:transparent;color:#fff;font:inherit;font-size:14px;line-height:1.45;padding:10px 9px;max-height:120px;min-height:42px}
+textarea::placeholder{color:#8e839b}
+.send{flex:none;width:43px;height:43px;border:0;border-radius:50%;background:var(--grad);color:#fff;font-size:20px;font-weight:900}
+.send:disabled{opacity:.45}.hint{text-align:center;font-size:10px;color:#766b83;padding-top:9px}
+.error{align-self:center;color:#ffb4c4;font-size:12px;text-align:center;padding:7px 10px}
+@media(min-width:520px){body{padding-top:22px}.chat{min-height:350px}}
+</style>
+</head>
+<body>
+<main>
+<header><button class="back" id="back" aria-label="Назад">‹</button><div class="brand">GAPCUT AI<small id="subtitle">Умный сценарист</small></div><div class="mark">✦</div></header>
+<section class="intro"><div class="eyebrow" id="eyebrow">AI CREATIVE STUDIO</div><h1 id="title">Создадим сценарий,<br>который досмотрят</h1><p id="desc">Расскажите идею своими словами. Я задам несколько точных вопросов и подготовлю сценарий с хуком, кадрами и финалом.</p></section>
+<div class="suggestions" id="suggestions">
+<button class="chip" data-prompt="Хочу Reels на 30 секунд для Instagram">Reels · 30 сек</button>
+<button class="chip" data-prompt="Нужен продающий сценарий для моего продукта">Продающее видео</button>
+<button class="chip" data-prompt="Хочу обучающее видео для YouTube">YouTube · обучение</button>
+</div>
+<section class="chat" id="chat" aria-live="polite"></section>
+<section class="composer"><div class="composer-box"><textarea id="input" rows="1" maxlength="2500" placeholder="Опишите идею видео..."></textarea><button class="send" id="send" aria-label="Отправить">➤</button></div><div class="hint" id="hint">AI задаёт вопросы по одному и собирает ваш сценарий</div></section>
+</main>
+<script>
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#100d18");tg.setBackgroundColor("#100d18")}catch(e){}}
+const API="https://gapcut-ai.onrender.com",lang=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code==="tg")?"tg":"ru";
+const copy={
+ru:{subtitle:"Умный сценарист",eyebrow:"AI CREATIVE STUDIO",title:"Создадим сценарий,<br>который досмотрят",desc:"Расскажите идею своими словами. Я задам несколько точных вопросов и подготовлю сценарий с хуком, кадрами и финалом.",placeholder:"Опишите идею видео...",hint:"AI задаёт вопросы по одному и собирает ваш сценарий",ai:"AI СЦЕНАРИСТ",you:"ВЫ",welcome:"Привет! Я AI-сценарист GAPCUT. Расскажите, какое видео хотите создать — можно просто описать идею в двух словах. Я помогу уточнить детали и подготовлю сценарий.",error:"Не удалось получить ответ. Проверьте соединение и попробуйте ещё раз.",chips:["Reels · 30 сек","Продающее видео","YouTube · обучение"],prompts:["Хочу Reels на 30 секунд для Instagram","Нужен продающий сценарий для моего продукта","Хочу обучающее видео для YouTube"]},
+tg:{subtitle:"Сенариянависи зеҳнӣ",eyebrow:"AI CREATIVE STUDIO",title:"Сенарияе месозем,<br>ки то охир тамошо кунанд",desc:"Идеяатонро бо суханони худ нависед. Ман чанд саволи муҳим медиҳам ва сенарияи пурра бо оғоз, кадрҳо ва анҷом омода мекунам.",placeholder:"Идеяи видеоро нависед...",hint:"AI як-як савол медиҳад ва сенарияро месозад",ai:"AI СЕНАРИСТ",you:"ШУМО",welcome:"Салом! Ман AI-сенаристи GAPCUT ҳастам. Гӯед, чӣ гуна видео сохтан мехоҳед — метавонед идеяро бо ду-се ҷумла нависед. Ман ҷузъиётро муайян карда, сенарияи тайёр месозам.",error:"Ҷавоб гирифта нашуд. Интернетро санҷида, дубора кӯшиш кунед.",chips:["Reels · 30 сония","Видеои фурӯшӣ","YouTube · омӯзиш"],prompts:["Барои Instagram Reels-и 30-сония мехоҳам","Барои маҳсулотам сенарияи фурӯшӣ лозим аст","Видеои омӯзишӣ барои YouTube мехоҳам"]}
+};
+const t=copy[lang];document.documentElement.lang=lang;
+["subtitle","eyebrow","desc","placeholder","hint"].forEach(k=>{const e=document.getElementById(k);if(k==="placeholder")e.placeholder=t[k];else e.textContent=t[k]});
+document.getElementById("title").innerHTML=t.title;
+document.querySelectorAll(".chip").forEach((e,i)=>{e.textContent=t.chips[i];e.dataset.prompt=t.prompts[i]});
+const chat=document.getElementById("chat"),input=document.getElementById("input"),send=document.getElementById("send");let history=[],busy=false;
+function add(role,text){const box=document.createElement("div");box.className="msg "+(role==="assistant"?"ai":"user");const who=document.createElement("div");who.className="who";who.textContent=role==="assistant"?t.ai:t.you;const body=document.createElement("div");body.textContent=text;box.append(who,body);chat.append(box);box.scrollIntoView({block:"nearest",behavior:"smooth"});return box}
+function typing(){const box=document.createElement("div");box.className="msg ai";box.innerHTML='<div class="who">'+t.ai+'</div><div class="typing"><i></i><i></i><i></i></div>';chat.append(box);box.scrollIntoView({block:"nearest",behavior:"smooth"});return box}
+async function submit(value){const text=(value??input.value).trim();if(!text||busy)return;history.push({role:"user",content:text});add("user",text);input.value="";input.style.height="42px";busy=true;send.disabled=true;const wait=typing();
+try{const form=new FormData();form.append("messages",JSON.stringify(history));if(tg&&tg.initData)form.append("init_data",tg.initData);const response=await fetch(API+"/api/scriptwriter/chat",{method:"POST",headers:tg&&tg.initData?{"X-Init-Data":tg.initData}:{},body:form});let data={};try{data=await response.json()}catch(e){}if(!response.ok)throw new Error(data.detail||t.error);const reply=String(data.reply||"").trim();if(!reply)throw new Error(t.error);history.push({role:"assistant",content:reply});wait.remove();add("assistant",reply)}catch(err){wait.remove();const e=document.createElement("div");e.className="error";e.textContent=err.message||t.error;chat.append(e);history.pop()}finally{busy=false;send.disabled=false;input.focus()}}
+send.onclick=()=>submit();input.addEventListener("input",()=>{input.style.height="42px";input.style.height=Math.min(input.scrollHeight,120)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();submit()}});document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>submit(b.dataset.prompt));document.getElementById("back").onclick=()=>{if(history.length>0&&tg&&tg.close)tg.close();else location.href="index.html"};add("assistant",t.welcome);
+</script>
+</body>
+</html>
