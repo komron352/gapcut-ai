@@ -4582,141 +4582,210 @@ async def list_fonts():
 
 
 # =========================================================
-# LEONARDO AI — AUTOMATIC REELS COVER
+# CLOUDFLARE WORKERS AI / FLUX.2 KLEIN — AUTOMATIC REELS COVER
 # =========================================================
 
-@app.post("/api/covers/leonardo")
-async def generate_leonardo_cover(
+CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+CLOUDFLARE_FLUX_MODEL = os.getenv(
+    "CLOUDFLARE_FLUX_MODEL", "@cf/black-forest-labs/flux-2-klein-4b"
+).strip()
+
+
+def _cover_font(size):
+    """Load a bold font with Cyrillic/Tajik glyph coverage."""
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+    ]
+    for font_path in candidates:
+        if os.path.isfile(font_path):
+            try:
+                return ImageFont.truetype(font_path, size=size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def _cover_wrap_title(draw, title, font, max_width):
+    words = title.split()
+    lines, current = [], ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if current and draw.textbbox((0, 0), candidate, font=font, stroke_width=1)[2] > max_width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines
+
+
+def _compose_cover_image(image_bytes, title):
+    """Crop to vertical Reels, add a legible exact headline, and export JPEG."""
+    if Image is None or ImageDraw is None or ImageFont is None:
+        raise HTTPException(status_code=503, detail="Коркарди акс дар сервер дастрас нест.")
+    try:
+        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        target_ratio = 9 / 16
+        ratio = image.width / image.height
+        if ratio > target_ratio:
+            crop_width = int(image.height * target_ratio)
+            left = (image.width - crop_width) // 2
+            image = image.crop((left, 0, left + crop_width, image.height))
+        elif ratio < target_ratio:
+            crop_height = int(image.width / target_ratio)
+            top = max(0, (image.height - crop_height) // 2)
+            image = image.crop((0, top, image.width, top + crop_height))
+        resampling = getattr(Image, "Resampling", Image).LANCZOS
+        image = image.resize((1080, 1920), resampling)
+        overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+        draw = ImageDraw.Draw(overlay)
+        margin = 72
+        max_width = image.width - margin * 2
+        font_size = 112
+        lines = []
+        while font_size >= 48:
+            font = _cover_font(font_size)
+            lines = _cover_wrap_title(draw, title, font, max_width)
+            line_height = max(1, draw.textbbox((0, 0), "Аg", font=font, stroke_width=2)[3])
+            if len(lines) <= 3 and line_height * len(lines) <= 430:
+                break
+            font_size -= 6
+        font = _cover_font(font_size)
+        line_height = max(1, draw.textbbox((0, 0), "Аg", font=font, stroke_width=2)[3])
+        block_height = line_height * len(lines) + 54
+        top = image.height - block_height - 105
+        # A subtle dark gradient protects readability without hiding the generated scene.
+        for y in range(max(0, top - 100), image.height):
+            alpha = int(8 + 150 * ((y - (top - 100)) / max(1, image.height - top + 100)))
+            draw.line((0, y, image.width, y), fill=(5, 7, 16, min(158, alpha)))
+        pad_x, pad_y = 28, 24
+        box_top = max(40, top - pad_y)
+        draw.rounded_rectangle(
+            (margin - pad_x, box_top, image.width - margin + pad_x,
+             min(image.height - 42, image.height - 70)),
+            radius=28, fill=(8, 10, 22, 88),
+            outline=(255, 255, 255, 48), width=2
+        )
+        y = box_top + pad_y
+        for line in lines:
+            bbox = draw.textbbox((0, 0), line, font=font, stroke_width=2)
+            text_width = bbox[2] - bbox[0]
+            x = (image.width - text_width) // 2
+            draw.text(
+                (x, y), line, font=font, fill=(255, 255, 255, 255),
+                stroke_width=3, stroke_fill=(8, 8, 18, 210)
+            )
+            y += line_height + 8
+        final_image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
+        output = io.BytesIO()
+        final_image.save(output, format="JPEG", quality=94, optimize=True)
+        return output.getvalue()
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Could not compose FLUX cover")
+        raise HTTPException(status_code=502, detail="Обложка коркард нашуд.")
+
+
+@app.post("/api/covers/flux")
+@app.post("/api/covers/leonardo", include_in_schema=False)  # backwards-compatible route
+async def generate_flux_cover(
     image: UploadFile = File(...),
     title: str = Form(...),
     init_data: str = Form(""),
     x_init_data: str = Header(default=""),
 ):
     user = require_user(init_data, x_init_data)
-    api_key = os.getenv("LEONARDO_API_KEY", "").strip()
-    if not api_key:
-        raise HTTPException(status_code=503, detail="Leonardo AI ҳоло пайваст нашудааст. Дар Render калиди LEONARDO_API_KEY-ро илова кунед.")
-
+    if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
+        raise HTTPException(
+            status_code=503,
+            detail="Cloudflare AI ҳоло пайваст нашудааст. CLOUDFLARE_ACCOUNT_ID ва CLOUDFLARE_API_TOKEN-ро дар Render илова кунед."
+        )
     title = " ".join(str(title).split())[:90]
     if len(title) < 2:
         raise HTTPException(status_code=400, detail="Матни обложкаро нависед.")
     content_type = (image.content_type or "").lower()
-    extensions = {"image/jpeg": ("jpg", "image/jpeg"), "image/jpg": ("jpg", "image/jpeg"), "image/png": ("png", "image/png"), "image/webp": ("webp", "image/webp")}
-    if content_type not in extensions:
+    if content_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
         raise HTTPException(status_code=400, detail="Формати акс бояд JPG, PNG ё WebP бошад.")
-    extension, mime_type = extensions[content_type]
     image_bytes = await image.read()
     if not image_bytes or len(image_bytes) > 15 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Акс бояд аз 15 MB зиёд набошад.")
+    if Image is None:
+        raise HTTPException(status_code=503, detail="Коркарди акс дар сервер дастрас нест.")
 
-    headers = {"authorization": f"Bearer {api_key}", "accept": "application/json", "content-type": "application/json"}
-    base_url = "https://cloud.leonardo.ai/api/rest/v1"
+    # FLUX.2 Klein reference images must be no larger than 512x512.
+    try:
+        reference = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        reference.thumbnail((512, 512), getattr(Image, "Resampling", Image).LANCZOS)
+        reference_buffer = io.BytesIO()
+        reference.save(reference_buffer, format="JPEG", quality=90, optimize=True)
+        reference_bytes = reference_buffer.getvalue()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Акси воридшуда хонда нашуд.")
+
+    prompt = (
+        "Create a premium, photorealistic vertical Instagram Reels cover, aspect ratio 9:16. "
+        "Use input_image_0 as the exact identity and subject reference. Preserve the person's "
+        "recognizable face, facial proportions, hairstyle, skin tone, age, body shape and clothing; "
+        "do not replace, beautify into another person, or invent a different identity. "
+        "Build a visually striking but clean professional creator thumbnail inspired by the topic "
+        f"of this headline: {title}. Automatically choose a relevant cinematic background, lighting, "
+        "color palette, depth, composition and tasteful visual effects. Keep the person clearly visible, "
+        "preferably on one side, and reserve uncluttered negative space in the lower third for a title "
+        "that will be typeset separately. Strong subject separation, crisp details, premium editorial "
+        "art direction, realistic photography. Do not render any text, letters, numbers, logos, badges, "
+        "watermarks, captions or typography anywhere in the image."
+    )
+    endpoint = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/{CLOUDFLARE_FLUX_MODEL}"
+    )
+    headers = {"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"}
+    form_data = {"prompt": prompt, "width": "768", "height": "1365", "guidance": "4"}
+    files = {
+        "input_image_0": ("gapcut-reference.jpg", reference_bytes, "image/jpeg")
+    }
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=25.0)) as client:
-            init_response = await client.post(f"{base_url}/init-image", headers=headers, json={"extension": extension})
-            if init_response.status_code >= 400:
-                logger.error("Leonardo init-image failed: %s %s", init_response.status_code, init_response.text[:700])
-                raise HTTPException(status_code=502, detail="Leonardo аксро қабул накард.")
-            upload_info = init_response.json().get("uploadInitImage") or {}
-            image_id, upload_url, upload_fields = upload_info.get("id"), upload_info.get("url"), upload_info.get("fields")
-            if not image_id or not upload_url or not upload_fields:
-                raise HTTPException(status_code=502, detail="Leonardo маълумоти боркунии аксро нодуруст баргардонд.")
-            if isinstance(upload_fields, str):
-                upload_fields = json.loads(upload_fields)
-            upload_response = await client.post(
-                upload_url, data=upload_fields,
-                files={"file": (f"gapcut-source.{extension}", image_bytes, mime_type)},
-                timeout=httpx.Timeout(90.0, connect=20.0),
-            )
-            if upload_response.status_code not in (200, 201, 204):
-                logger.error("Leonardo source upload failed: %s %s", upload_response.status_code, upload_response.text[:500])
-                raise HTTPException(status_code=502, detail="Боркунии акс ба Leonardo ноком шуд.")
-
-            prompt = (
-                "Create one premium photorealistic Instagram Reels cover in vertical 9:16. "
-                "Use the uploaded photo as the main visual. Preserve the same person's identity, face, facial proportions, "
-                "hairstyle, clothing and recognizable appearance as closely as possible; do not replace the person. "
-                "Choose the art direction, color palette, lighting, background, depth, typography, font treatment, "
-                "text size and text placement automatically based on the source photo and headline. "
-                f'The exact headline is: "{title}". '
-                "Render this headline prominently and legibly, exactly as written, in the original language and spelling. "
-                "Do not translate, paraphrase, duplicate or add words. Keep text away from the face and important details. "
-                "Use polished professional social-media art direction and strong visual hierarchy. No watermark or logo."
-            )
-            payload = {
-                "modelId": "de7d3faf-762f-48e0-b3b7-9d0ac3a3fcf3",
-                "prompt": prompt,
-                "negative_prompt": "different person, changed identity, face distortion, misspelled headline, random letters, extra text, watermark, logo, blurry, low quality",
-                "num_images": 1, "width": 832, "height": 1472, "contrast": 3.5,
-                "alchemy": False, "enhancePrompt": False,
-                "controlnets": [{"initImageId": image_id, "initImageType": "UPLOADED", "preprocessorId": 364, "strengthType": "High"}],
-            }
-            create = await client.post(f"{base_url}/generations", headers=headers, json=payload)
-            if create.status_code >= 400:
-                logger.error("Leonardo generation failed: %s %s", create.status_code, create.text[:900])
-                raise HTTPException(status_code=502, detail="Leonardo AI генератсияро оғоз карда натавонист.")
-            generation_id = (create.json().get("sdGenerationJob") or {}).get("generationId")
-            if not generation_id:
-                raise HTTPException(status_code=502, detail="Leonardo ID-и генератсияро барнагардонд.")
-
-            generated_url = None
-            for _ in range(36):
-                await asyncio.sleep(2.5)
-                poll = await client.get(f"{base_url}/generations/{generation_id}", headers=headers)
-                if poll.status_code >= 400:
-                    logger.error("Leonardo polling failed: %s %s", poll.status_code, poll.text[:500])
-                    raise HTTPException(status_code=502, detail="Натиҷаи Leonardo-ро гирифтан нашуд.")
-                data = poll.json().get("generations_by_pk") or {}
-                state = str(data.get("status", "")).upper()
-                generated = data.get("generated_images") or []
-                if state == "COMPLETE" and generated:
-                    generated_url = generated[0].get("url")
-                    break
-                if state in ("FAILED", "ERROR"):
-                    raise HTTPException(status_code=502, detail="Leonardo AI сохтани обложкаро ноком кард.")
-            if not generated_url:
-                raise HTTPException(status_code=504, detail="Leonardo вақти зиёд гирифт. Боз кӯшиш кунед.")
-
-            final_response = await client.get(generated_url, timeout=httpx.Timeout(90.0, connect=20.0))
-            if final_response.status_code >= 400 or not final_response.content:
-                raise HTTPException(status_code=502, detail="Акси тайёри Leonardo дастрас нест.")
-            if Image is None:
-                raise HTTPException(status_code=503, detail="Коркарди акс дар сервер дастрас нест.")
+            response = await client.post(endpoint, headers=headers, data=form_data, files=files)
+            if response.status_code >= 400:
+                logger.error("Cloudflare FLUX failed: %s %s", response.status_code, response.text[:1000])
+                if response.status_code in (401, 403):
+                    raise HTTPException(status_code=503, detail="Cloudflare API Token нодуруст аст ё Workers AI фаъол нест.")
+                if response.status_code == 429:
+                    raise HTTPException(status_code=429, detail="Лимити ройгони Cloudflare барои имрӯз тамом шуд. Пагоҳ боз кӯшиш кунед.")
+                raise HTTPException(status_code=502, detail="Cloudflare FLUX генератсияро иҷро карда натавонист.")
             try:
-                result = Image.open(io.BytesIO(final_response.content)).convert("RGB")
-                target_ratio = 1080 / 1920
-                ratio = result.width / result.height
-                if ratio > target_ratio:
-                    crop_width = int(result.height * target_ratio)
-                    left = (result.width - crop_width) // 2
-                    result = result.crop((left, 0, left + crop_width, result.height))
-                elif ratio < target_ratio:
-                    crop_height = int(result.width / target_ratio)
-                    top = (result.height - crop_height) // 2
-                    result = result.crop((0, top, result.width, top + crop_height))
-                resampling = getattr(Image, "Resampling", Image).LANCZOS
-                result = result.resize((1080, 1920), resampling)
-                output = io.BytesIO()
-                result.save(output, format="JPEG", quality=94, optimize=True)
-                final_bytes = output.getvalue()
+                payload = response.json()
+                encoded_image = (payload.get("result") or {}).get("image")
+                if not encoded_image and payload.get("success") is False:
+                    raise ValueError(str(payload.get("errors") or "Cloudflare generation failed"))
+                if not encoded_image:
+                    raise ValueError("Image field missing")
+                generated_bytes = base64.b64decode(encoded_image, validate=True)
             except Exception:
-                logger.exception("Could not process Leonardo cover output")
-                raise HTTPException(status_code=502, detail="Акси тайёри Leonardo коркард нашуд.")
-            logger.info("Leonardo Reels cover generated for Telegram user %s", user["id"])
-            return Response(content=final_bytes, media_type="image/jpeg", headers={
-                "Content-Disposition": 'inline; filename="GAPCUT_Leonardo_Cover.jpg"',
-                "Cache-Control": "no-store",
-            })
+                logger.exception("Unexpected Cloudflare FLUX response: %s", response.text[:700])
+                raise HTTPException(status_code=502, detail="Cloudflare аз генератор ҷавоби тасвирӣ барнагардонд.")
+
+        final_bytes = _compose_cover_image(generated_bytes, title)
+        logger.info("Cloudflare FLUX Reels cover generated for Telegram user %s", user["id"])
+        return Response(content=final_bytes, media_type="image/jpeg", headers={
+            "Content-Disposition": 'inline; filename="GAPCUT_FLUX_Cover.jpg"',
+            "Cache-Control": "no-store",
+        })
     except HTTPException:
         raise
     except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Пайвастшавӣ бо Leonardo вақти зиёд гирифт.")
+        raise HTTPException(status_code=504, detail="Cloudflare FLUX вақти зиёд гирифт. Боз кӯшиш кунед.")
     except httpx.HTTPError:
-        logger.exception("Leonardo API request failed")
-        raise HTTPException(status_code=502, detail="Ба Leonardo AI пайваст нашуд.")
-    except (ValueError, KeyError, TypeError):
-        logger.exception("Unexpected Leonardo API response")
-        raise HTTPException(status_code=502, detail="Leonardo ҷавоби нодуруст баргардонд.")
+        logger.exception("Cloudflare FLUX API request failed")
+        raise HTTPException(status_code=502, detail="Ба Cloudflare Workers AI пайваст нашуд.")
+
+
 
 
 @app.post("/api/images/generate")
