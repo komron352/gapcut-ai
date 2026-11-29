@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100d18">
+<title>GAPCUT AI · Multi-Agent Studio</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#100d18;--panel:#211b2b;--line:#3b3048;--muted:#a89bb6;--text:#f8f3ff;--grad:linear-gradient(135deg,#8b5cf6,#d946ef)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#302044 0,var(--bg) 48%);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+main{max-width:620px;margin:auto}header{display:flex;align-items:center;gap:12px;margin-bottom:26px}.back{width:42px;height:42px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:white;font-size:26px}.brand{font-weight:900;letter-spacing:.7px}.brand small{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:3px}
+.hero{padding:23px 20px;border:1px solid #59416d;border-radius:24px;background:linear-gradient(145deg,#352147,#1b1624 72%);box-shadow:0 18px 45px #0005}.eyebrow{font-size:10px;letter-spacing:2px;color:#d6a9ff;font-weight:800}.hero h1{font-size:27px;line-height:1.12;margin:11px 0}.hero p{color:#c4b8cf;line-height:1.5;margin:0;font-size:13px}
+.agents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0 22px}.agent{border:1px solid var(--line);background:#1b1624;border-radius:16px;padding:13px;min-height:78px}.agent b{display:block;font-size:13px}.agent small{color:var(--muted);font-size:10px}.agent span{font-size:19px;float:right}
+label{display:block;font-size:13px;font-weight:750;margin:18px 0 8px}textarea,select{width:100%;border:1px solid var(--line);border-radius:16px;background:#1b1624;color:white;padding:14px;font:inherit;outline:none}textarea{min-height:112px;resize:vertical;line-height:1.5}select{height:48px}
+button.run{width:100%;border:0;border-radius:16px;padding:15px;background:var(--grad);color:white;font-weight:850;font-size:15px;margin-top:13px}button:disabled{opacity:.5}
+.status{color:var(--muted);font-size:12px;text-align:center;min-height:22px;margin:12px 0}
+.results{display:grid;gap:12px;margin-top:15px}.stage{background:#1b1624;border:1px solid var(--line);border-radius:17px;overflow:hidden}.stage summary{padding:15px;font-weight:800;cursor:pointer}.stage .body{padding:0 15px 16px;white-space:pre-wrap;line-height:1.6;color:#e8deef;font-size:13px}.stage.final{border-color:#8b5cf6}.stage.final summary{color:#e2c5ff}
+.foot{color:#786b85;text-align:center;font-size:10px;margin-top:22px}
+@media(min-width:520px){body{padding-top:25px}.hero h1{font-size:32px}}
+</style>
+</head>
+<body><main>
+<header><button class="back" id="back" aria-label="Back">‹</button><div class="brand">GAPCUT AI<small>Multi-Agent Creative Studio</small></div></header>
+<section class="hero"><div class="eyebrow">5 AI SPECIALISTS · ONE WORKFLOW</div><h1 id="headline">Як идея.<br>Панҷ мутахассис.</h1><p id="intro">Агентҳо корро пайдарпай иҷро мекунанд: сенария, режиссура, монтаж, субтитр ва назорати сифат. Ҳар агент натиҷаи пешинаро истифода мебарад.</p></section>
+<section class="agents">
+<div class="agent"><span>✍️</span><b>Scriptwriter</b><small>Сенария ва Hook</small></div>
+<div class="agent"><span>🎬</span><b>Director</b><small>Саҳна ва кадрҳо</small></div>
+<div class="agent"><span>✂️</span><b>Editor</b><small>Нақшаи монтаж</small></div>
+<div class="agent"><span>💬</span><b>Subtitle Expert</b><small>Субтитрҳо</small></div>
+<div class="agent"><span>✓</span><b>Quality Control</b><small>Санҷиши натиҷа</small></div>
+</section>
+<label for="prompt" id="promptLabel">Идея ё мавзӯи видеоро нависед</label>
+<textarea id="prompt" maxlength="4000" placeholder="Масалан: Reels-и 30-сония дар бораи истифодаи AI барои соҳибкорон..."></textarea>
+<label for="language" id="languageLabel">Забони натиҷа</label>
+<select id="language"><option value="auto">Автоматӣ</option><option value="tg">Тоҷикӣ</option><option value="ru">Русӣ</option><option value="en">English</option></select>
+<button class="run" id="run">✦ Оғози кори 5 агент</button>
+<div class="status" id="status" aria-live="polite"></div>
+<section class="results" id="results"></section>
+<div class="foot">GAPCUT AI · Powered by your configured FreeLLMAPI</div>
+</main>
+<script>
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#100d18");tg.setBackgroundColor("#100d18")}catch(e){}}
+const API="https://gapcut-ai.onrender.com";const $=id=>document.getElementById(id);
+$("back").onclick=()=>location.href="index.html";
+const isTg=!tg||!tg.initDataUnsafe||!tg.initDataUnsafe.user||tg.initDataUnsafe.user.language_code==="tg";
+if(!isTg){$("headline").innerHTML="One idea.<br>Five specialists.";$("intro").textContent="Five AI agents work in sequence: script, direction, editing, subtitles and quality control. Each specialist builds on the previous result.";$("promptLabel").textContent="Describe your video idea";$("prompt").placeholder="Example: a 30-second Reel about using AI in small business...";$("languageLabel").textContent="Output language";$("run").textContent="✦ Run all 5 agents";}
+function addStage(stage,index,total){const d=document.createElement("details");d.className="stage"+(index===total-1?" final":"");if(index===total-1)d.open=true;const s=document.createElement("summary");s.textContent=(index+1)+". "+stage.name;const b=document.createElement("div");b.className="body";b.textContent=stage.output;d.append(s,b);$("results").append(d)}
+$("run").onclick=async()=>{const prompt=$("prompt").value.trim();if(prompt.length<3){$("status").textContent=isTg?"Аввал мавзӯъро нависед.":"Please describe your idea first.";return}const btn=$("run");btn.disabled=true;$("results").replaceChildren();$("status").textContent=isTg?"Агентҳо корро оғоз карданд. Ин метавонад каме вақт гирад…":"Agents are working. This may take a little while…";try{const f=new FormData();f.append("prompt",prompt);f.append("language",$("language").value);if(tg&&tg.initData)f.append("init_data",tg.initData);const res=await fetch(API+"/api/agents/run",{method:"POST",mode:"cors",credentials:"omit",body:f});let data={};try{data=await res.json()}catch(e){}if(!res.ok)throw new Error(data.detail||"Request failed");data.stages.forEach((stage,i)=>addStage(stage,i,data.stages.length));$("status").textContent=isTg?"Тамом шуд: ҳамаи 5 агент кор карданд.":"Complete: all 5 agents finished."}catch(e){$("status").textContent=(e&&e.message)|| (isTg?"Хато ҳангоми пайвастшавӣ.":"Connection error.");}finally{btn.disabled=false}};
+</script></body></html>
