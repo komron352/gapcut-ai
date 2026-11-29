@@ -410,7 +410,9 @@ async def balance_tariffs_handler(callback: CallbackQuery):
         "Барои маълумот дар бораи дастрасӣ ва нархҳо ба дастгирӣ нависед.",
         reply_markup=main_keyboard(),
     )
-\n@dp.callback_query(F.data == "my_videos")
+
+
+@dp.callback_query(F.data == "my_videos")
 async def my_videos_handler(callback: CallbackQuery):
     user_id = str(callback.from_user.id)
     user_jobs = [
