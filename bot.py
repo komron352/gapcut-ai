@@ -48,6 +48,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlparse
 
 import httpx
+from multi_agent import run_multi_agent_pipeline
 import uvicorn
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
@@ -4968,6 +4969,40 @@ async def scriptwriter_chat(
     except Exception:
         logger.exception("Scriptwriter request failed")
         raise HTTPException(status_code=502, detail="Ҳангоми сохтани сенария хато рӯй дод.")
+
+
+@app.post("/api/agents/run")
+async def run_ai_agents(
+    prompt: str = Form(...),
+    language: str = Form("auto"),
+    init_data: str = Form(""),
+    x_init_data: str = Header(default=""),
+):
+    """Run the GAPCUT AI multi-agent creative pipeline."""
+    require_user(init_data, x_init_data)
+    if not (LLM_API_KEY and LLM_CHAT_URL):
+        raise HTTPException(
+            status_code=503,
+            detail="Multi-Agent ҳоло дастрас нест: LLM_API_KEY ва LLM_BASE_URL-ро дар Render танзим кунед.",
+        )
+    clean_prompt = " ".join(str(prompt).split())[:4000]
+    if len(clean_prompt) < 3:
+        raise HTTPException(status_code=400, detail="Мавзӯъро каме муфассалтар нависед.")
+    requested_language = str(language or "auto").strip().lower()[:20]
+    try:
+        result = await run_multi_agent_pipeline(
+            prompt=clean_prompt,
+            language=requested_language,
+            api_url=LLM_CHAT_URL,
+            api_key=LLM_API_KEY,
+            model=LLM_MODEL,
+        )
+        return result
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Агентҳо вақти зиёд гирифтанд. Боз кӯшиш кунед.")
+    except Exception:
+        logger.exception("Multi-agent pipeline failed")
+        raise HTTPException(status_code=502, detail="Ҳангоми кори агентҳои AI хато рӯй дод.")
 
 
 @app.post("/api/images/generate")
