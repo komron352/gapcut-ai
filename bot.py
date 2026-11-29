@@ -328,19 +328,19 @@ def main_keyboard():
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="🎬 Начать монтаж",
+                    text="🎬 Монтаж кардани видео",
                     web_app=WebAppInfo(url=MINI_APP_URL),
                 )
             ],
             [
                 InlineKeyboardButton(
-                    text="📁 Мои ролики",
-                    callback_data="my_videos",
-                )
-            ],
-            [
-                InlineKeyboardButton(text="💬 Поддержка", url=SUPPORT_URL),
-                InlineKeyboardButton(text="📢 Наш канал", url=CHANNEL_URL),
+                    text="💳 Баланс ва тарифҳо",
+                    callback_data="balance_tariffs",
+                ),
+                InlineKeyboardButton(
+                    text="👤 Дастгирӣ",
+                    url=SUPPORT_URL,
+                ),
             ],
         ]
     )
@@ -399,7 +399,18 @@ async def video_handler(message: Message):
     )
 
 
-@dp.callback_query(F.data == "my_videos")
+
+
+@dp.callback_query(F.data == "balance_tariffs")
+async def balance_tariffs_handler(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.answer(
+        "💳 <b>Баланс ва тарифҳо</b>\n\n"
+        "Системаи пардохт ва ҳисобкунии токенҳо ҳоло пайваст нашудааст.\n"
+        "Барои маълумот дар бораи дастрасӣ ва нархҳо ба дастгирӣ нависед.",
+        reply_markup=main_keyboard(),
+    )
+\n@dp.callback_query(F.data == "my_videos")
 async def my_videos_handler(callback: CallbackQuery):
     user_id = str(callback.from_user.id)
     user_jobs = [
