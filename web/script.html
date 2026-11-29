@@ -27,7 +27,7 @@ h1{font-size:29px;line-height:1.08;margin:8px 0 8px;letter-spacing:-.8px}.intro 
 .msg .who{font-size:10px;font-weight:850;letter-spacing:.6px;color:#c6a9d9;margin-bottom:5px}
 .msg.user .who{color:#ffe0f0}
 .typing{display:flex;gap:5px;align-items:center}.typing i{width:6px;height:6px;border-radius:50%;background:#c5a1dd;animation:pulse 1s infinite alternate}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}@keyframes pulse{to{opacity:.25;transform:translateY(-3px)}}
-.composer{position:sticky;bottom:0;background:linear-gradient(180deg,transparent,#100d18 18%);padding:12px 0 calc(env(safe-area-inset-bottom,0px) + 6px)}
+.composer{margin:0;position:sticky;bottom:0;background:linear-gradient(180deg,transparent,#100d18 18%);padding:12px 0 calc(env(safe-area-inset-bottom,0px) + 6px)}
 .composer-box{display:flex;align-items:flex-end;gap:9px;padding:8px;border:1px solid rgba(198,175,221,.2);border-radius:23px;background:#211b2b;box-shadow:0 10px 28px #0005}
 textarea{flex:1;min-width:0;resize:none;border:0;outline:0;background:transparent;color:#fff;font:inherit;font-size:14px;line-height:1.45;padding:10px 9px;max-height:120px;min-height:42px}
 textarea::placeholder{color:#8e839b}
@@ -47,7 +47,7 @@ textarea::placeholder{color:#8e839b}
 <button class="chip" data-prompt="Хочу обучающее видео для YouTube">YouTube · обучение</button>
 </div>
 <section class="chat" id="chat" aria-live="polite"></section>
-<section class="composer"><div class="composer-box"><textarea id="input" rows="1" maxlength="2500" placeholder="Опишите идею видео..."></textarea><button class="send" id="send" aria-label="Отправить">➤</button></div><div class="hint" id="hint">AI задаёт вопросы по одному и собирает ваш сценарий</div></section>
+<form class="composer" id="composerForm"><div class="composer-box"><textarea id="input" rows="1" maxlength="2500" placeholder="Опишите идею видео..."></textarea><button class="send" id="send" aria-label="Отправить">➤</button></div><div class="hint" id="hint">AI задаёт вопросы по одному и собирает ваш сценарий</div></form>
 </main>
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#100d18");tg.setBackgroundColor("#100d18")}catch(e){}}
@@ -65,7 +65,7 @@ function add(role,text){const box=document.createElement("div");box.className="m
 function typing(){const box=document.createElement("div");box.className="msg ai";box.innerHTML='<div class="who">'+t.ai+'</div><div class="typing"><i></i><i></i><i></i></div>';chat.append(box);box.scrollIntoView({block:"nearest",behavior:"smooth"});return box}
 async function submit(value){const text=(value??input.value).trim();if(!text||busy)return;history.push({role:"user",content:text});add("user",text);input.value="";input.style.height="42px";busy=true;send.disabled=true;const wait=typing();
 try{const form=new FormData();form.append("messages",JSON.stringify(history));if(tg&&tg.initData)form.append("init_data",tg.initData);const response=await fetch(API+"/api/scriptwriter/chat",{method:"POST",mode:"cors",credentials:"omit",body:form});let data={};try{data=await response.json()}catch(e){}if(!response.ok)throw new Error(data.detail||t.error);const reply=String(data.reply||"").trim();if(!reply)throw new Error(t.error);history.push({role:"assistant",content:reply});wait.remove();add("assistant",reply)}catch(err){wait.remove();const e=document.createElement("div");e.className="error";e.textContent=(err&&err.message==="Failed to fetch"?(lang==="tg"?"Ба сервер пайваст нашуд. Эҳтимол Backend Deploy нашудааст ё CORS иҷозат намедиҳад.":"Не удалось подключиться к серверу. Возможно, Backend ещё не Deploy или блокирует CORS."):((err&&err.message)||t.error));chat.append(e);history.pop()}finally{busy=false;send.disabled=false;input.focus()}}
-send.type="button";send.addEventListener("click",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="42px";input.style.height=Math.min(input.scrollHeight,120)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();submit()}});document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>submit(b.dataset.prompt));document.getElementById("back").onclick=()=>{if(history.length>0&&tg&&tg.close)tg.close();else location.href="index.html"};add("assistant",t.welcome);
+send.type="submit";document.getElementById("composerForm").addEventListener("submit",e=>{e.preventDefault();submit()});input.addEventListener("input",()=>{input.style.height="42px";input.style.height=Math.min(input.scrollHeight,120)+"px"});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();submit()}});document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>submit(b.dataset.prompt));document.getElementById("back").onclick=()=>{if(history.length>0&&tg&&tg.close)tg.close();else location.href="index.html"};add("assistant",t.welcome);
 </script>
 </body>
 </html>
