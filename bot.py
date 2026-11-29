@@ -4624,7 +4624,7 @@ def _cover_wrap_title(draw, title, font, max_width):
 
 
 def _compose_cover_image(image_bytes, title):
-    """Crop to vertical Reels, add a legible exact headline, and export JPEG."""
+    """Create a premium YouTube-inspired 3D headline treatment on a 9:16 Reels cover."""
     if Image is None or ImageDraw is None or ImageFont is None:
         raise HTTPException(status_code=503, detail="Коркарди акс дар сервер дастрас нест.")
     try:
@@ -4643,53 +4643,97 @@ def _compose_cover_image(image_bytes, title):
         image = image.resize((1080, 1920), resampling)
         overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
-        margin = 72
+
+        margin = 66
         max_width = image.width - margin * 2
-        font_size = 112
+        font_size = 154
         lines = []
-        while font_size >= 48:
+        while font_size >= 66:
             font = _cover_font(font_size)
-            lines = _cover_wrap_title(draw, title, font, max_width)
-            line_height = max(1, draw.textbbox((0, 0), "Аg", font=font, stroke_width=2)[3])
-            if len(lines) <= 3 and line_height * len(lines) <= 430:
+            lines = _cover_wrap_title(draw, title, font, max_width - 36)
+            boxes = [draw.textbbox((0, 0), line, font=font, stroke_width=2) for line in lines]
+            heights = [box[3] - box[1] for box in boxes]
+            if len(lines) <= 3 and max(heights or [0]) * len(lines) <= 510:
                 break
             font_size -= 6
+
         font = _cover_font(font_size)
-        line_height = max(1, draw.textbbox((0, 0), "Аg", font=font, stroke_width=2)[3])
-        block_height = line_height * len(lines) + 54
-        top = image.height - block_height - 105
-        # A subtle dark gradient protects readability without hiding the generated scene.
-        for y in range(max(0, top - 100), image.height):
-            alpha = int(8 + 150 * ((y - (top - 100)) / max(1, image.height - top + 100)))
-            draw.line((0, y, image.width, y), fill=(5, 7, 16, min(158, alpha)))
-        pad_x, pad_y = 28, 24
-        box_top = max(40, top - pad_y)
+        boxes = [draw.textbbox((0, 0), line, font=font, stroke_width=3) for line in lines]
+        line_heights = [box[3] - box[1] for box in boxes]
+        line_gap = max(10, int(font_size * 0.12))
+        text_height = sum(line_heights) + line_gap * max(0, len(lines) - 1)
+        panel_padding_x = 34
+        panel_padding_y = 34
+        panel_height = text_height + panel_padding_y * 2 + 18
+        panel_top = max(620, min(1320, 1260 - panel_height // 2))
+        panel_bottom = min(image.height - 55, panel_top + panel_height)
+
+        # Dramatic lower vignette keeps the headline readable without hiding the scene.
+        for y in range(760, image.height):
+            progress = (y - 760) / max(1, image.height - 760)
+            alpha = int(12 + 168 * progress)
+            draw.line((0, y, image.width, y), fill=(5, 7, 18, alpha))
+
+        # Premium dark glass panel with a warm metallic accent.
         draw.rounded_rectangle(
-            (margin - pad_x, box_top, image.width - margin + pad_x,
-             min(image.height - 42, image.height - 70)),
-            radius=28, fill=(8, 10, 22, 88),
-            outline=(255, 255, 255, 48), width=2
+            (margin - panel_padding_x, panel_top, image.width - margin + panel_padding_x, panel_bottom),
+            radius=34, fill=(8, 10, 24, 202), outline=(255, 255, 255, 82), width=3
         )
-        y = box_top + pad_y
-        for line in lines:
-            bbox = draw.textbbox((0, 0), line, font=font, stroke_width=2)
+        draw.rounded_rectangle(
+            (margin - panel_padding_x + 3, panel_top + 3,
+             image.width - margin + panel_padding_x - 3, panel_bottom - 3),
+            radius=31, outline=(255, 190, 48, 105), width=2
+        )
+        draw.rounded_rectangle(
+            (margin - panel_padding_x + 24, panel_top + 20,
+             margin - panel_padding_x + 42, panel_top + 94),
+            radius=8, fill=(255, 190, 35, 255)
+        )
+
+        y = panel_top + panel_padding_y
+        for line, bbox, line_height in zip(lines, boxes, line_heights):
             text_width = bbox[2] - bbox[0]
-            x = (image.width - text_width) // 2
+            x = (image.width - text_width) // 2 - bbox[0]
+
+            # Deep extruded 3D side wall, then a crisp dark outline.
+            for depth in range(18, 0, -1):
+                shade = max(0, 76 - depth * 2)
+                draw.text(
+                    (x + depth, y + depth), line, font=font,
+                    fill=(shade + 25, shade // 2 + 12, 18, 255),
+                    stroke_width=8, stroke_fill=(28, 13, 36, 255)
+                )
             draw.text(
                 (x, y), line, font=font, fill=(255, 255, 255, 255),
-                stroke_width=3, stroke_fill=(8, 8, 18, 210)
+                stroke_width=10, stroke_fill=(8, 8, 18, 255)
             )
-            y += line_height + 8
+
+            # Gold-to-white face gradient, clipped exactly to the headline glyphs.
+            mask = Image.new("L", image.size, 0)
+            mask_draw = ImageDraw.Draw(mask)
+            mask_draw.text((x, y), line, font=font, fill=255)
+            gradient = Image.new("RGBA", image.size, (0, 0, 0, 0))
+            gradient_draw = ImageDraw.Draw(gradient)
+            top_color = (255, 255, 248)
+            bottom_color = (255, 195, 48)
+            glyph_top = max(0, int(y))
+            glyph_bottom = min(image.height, int(y + line_height))
+            for gy in range(glyph_top, glyph_bottom):
+                t = (gy - glyph_top) / max(1, glyph_bottom - glyph_top)
+                color = tuple(int(top_color[i] * (1 - t) + bottom_color[i] * t) for i in range(3))
+                gradient_draw.line((0, gy, image.width, gy), fill=(*color, 255))
+            overlay.alpha_composite(Image.composite(gradient, Image.new("RGBA", image.size, (0, 0, 0, 0)), mask))
+            y += line_height + line_gap
+
         final_image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
         output = io.BytesIO()
-        final_image.save(output, format="JPEG", quality=94, optimize=True)
+        final_image.save(output, format="JPEG", quality=95, optimize=True)
         return output.getvalue()
     except HTTPException:
         raise
     except Exception:
         logger.exception("Could not compose FLUX cover")
         raise HTTPException(status_code=502, detail="Обложка коркард нашуд.")
-
 
 @app.post("/api/covers/flux")
 async def generate_flux_cover(
@@ -4727,17 +4771,21 @@ async def generate_flux_cover(
         raise HTTPException(status_code=400, detail="Акси воридшуда хонда нашуд.")
 
     prompt = (
-        "Create a premium, photorealistic vertical Instagram Reels cover, aspect ratio 9:16. "
-        "Use input_image_0 as the exact identity and subject reference. Preserve the person's "
-        "recognizable face, facial proportions, hairstyle, skin tone, age, body shape and clothing; "
-        "do not replace, beautify into another person, or invent a different identity. "
-        "Build a visually striking but clean professional creator thumbnail inspired by the topic "
-        f"of this headline: {title}. Automatically choose a relevant cinematic background, lighting, "
-        "color palette, depth, composition and tasteful visual effects. Keep the person clearly visible, "
-        "preferably on one side, and reserve uncluttered negative space in the lower third for a title "
-        "that will be typeset separately. Strong subject separation, crisp details, premium editorial "
-        "art direction, realistic photography. Do not render any text, letters, numbers, logos, badges, "
-        "watermarks, captions or typography anywhere in the image."
+        "Design a high-impact, premium YouTube-thumbnail-inspired vertical Instagram Reels cover, 9:16. "
+        "Treat this as a professional creator campaign key visual, not a plain portrait or a simple background swap. "
+        "Use input_image_0 as the exact identity and subject reference. Preserve the person's recognizable face, "
+        "facial proportions, hairstyle, skin tone, age, body shape and original clothing; never replace the person "
+        "or invent a different identity. "
+        f"The exact topic is: {title}. Interpret the topic and build a visually specific cinematic scene around it. "
+        "Use a bold, dynamic composition with the person large and clearly visible, positioned on the left or right "
+        "to create a strong focal point. Add relevant visual storytelling elements in the background, dramatic "
+        "key light and colored rim light, deep shadows, atmospheric depth, crisp subject separation, rich contrast, "
+        "premium color grading and controlled glow. Use a sophisticated high-contrast palette with warm gold/yellow "
+        "highlights and electric purple, blue or cyan accents where appropriate to the topic. "
+        "Keep a clean but visually rich lower-middle title-safe area for a separate large 3D headline overlay. "
+        "The final result should feel like an expensive, professionally art-directed YouTube thumbnail adapted "
+        "for a vertical Reels cover: bold, polished, energetic and instantly readable. "
+        "Do not generate any text, letters, numbers, logos, badges, watermarks, captions or typography."
     )
     endpoint = (
         "https://api.cloudflare.com/client/v4/accounts/"
