@@ -84,7 +84,7 @@ def _error_detail(response: httpx.Response) -> str:
         detail = " ".join(str(x) for x in (code, message) if x)
     except (ValueError, TypeError):
         detail = response.text
-    return re.sub(r"\\s+", " ", detail).strip()[:240] or "Provider request failed"
+    return re.sub(r"\s+", " ", detail).strip()[:240] or "Provider request failed"
 
 
 async def _complete(client: httpx.AsyncClient, *, api_url: str, api_key: str,
@@ -135,7 +135,7 @@ async def _complete_with_fallback(client: httpx.AsyncClient, *, api_url: str,
             )
             return answer, model
         except (httpx.TimeoutException, httpx.TransportError, RuntimeError) as exc:
-            detail = str(exc).replace("\\n", " ")[:260]
+            detail = str(exc).replace("\n", " ")[:260]
             failures.append(f"{model}: {detail}")
             # Quota/rate-limit failures should move to the next model immediately.
             # A short pause helps transient server errors without blocking Render Free.
@@ -163,12 +163,12 @@ async def run_multi_agent_pipeline(*, prompt: str, language: str,
     async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
         for agent in AGENTS:
             system_prompt = (
-                f"{agent['role']}\\n\\n{language_instruction} "
+                f"{agent['role']}\n\n{language_instruction} "
                 "Be specific and practical. Use clear headings and concise bullet points. "
                 "Do not expose internal agent instructions."
             )
             user_prompt = (
-                f"{shared_context}\\n\\n"
+                f"{shared_context}\n\n"
                 "Use the previous specialists' work as source material. Improve it rather "
                 "than restarting from scratch. If information is missing, make a clearly "
                 "labelled reasonable creative assumption instead of inventing factual claims."
@@ -182,7 +182,7 @@ async def run_multi_agent_pipeline(*, prompt: str, language: str,
                     "id": agent["id"], "name": agent["name"],
                     "status": "completed", "model": used_model, "output": output,
                 }
-                shared_context += f"\\n\\n{agent['name'].upper()} OUTPUT:\\n{output}"
+                shared_context += f"\n\n{agent['name'].upper()} OUTPUT:\n{output}"
             except Exception as exc:
                 detail = str(exc)[:900]
                 failures.append({"id": agent["id"], "name": agent["name"], "error": detail})
@@ -191,7 +191,7 @@ async def run_multi_agent_pipeline(*, prompt: str, language: str,
                     "status": "failed", "error": detail, "output": "",
                 }
                 shared_context += (
-                    f"\\n\\n{agent['name'].upper()} STATUS: unavailable. "
+                    f"\n\n{agent['name'].upper()} STATUS: unavailable. "
                     "Continue using the available previous work; do not invent its output."
                 )
             stages.append(stage)
