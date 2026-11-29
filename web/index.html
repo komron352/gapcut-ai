@@ -61,6 +61,8 @@ nav{background:rgba(12,18,31,.91);border:1px solid rgba(148,163,184,.2);box-shad
 nav a,nav button{color:#91a0b8}nav .on{color:#fff}nav .big i{background:linear-gradient(135deg,#39b7ff,#5968ff 60%,#8b5cf6);box-shadow:0 10px 25px #356dff66,0 0 0 5px #0c1220}
 .job-actions button{background:#263b61;color:#fff}
 
+
+.invite-card{padding:24px 18px;text-align:center}.invite-icon{font-size:42px;margin:8px 0 14px}.invite-card>b{display:block;font-size:21px}.invite-card p{color:var(--mu);line-height:1.5;margin:10px 0 22px}.invite-card .btn{width:100%}.invite-link{margin-top:14px;color:#a99bbd;font-size:12px;overflow-wrap:anywhere}.studio-hero{margin-bottom:18px}.studio-cover{border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#171323,#21172c);padding:18px 14px!important}.studio-cover i{font-size:24px;background:#261b35!important;color:#fff!important}.studio-cover b{display:flex;flex-direction:column;gap:5px}.studio-cover b small{font-size:13px;color:var(--mu);font-weight:500}.studio-cover em{font-style:normal;font-size:10px;font-weight:900;color:#fff;background:var(--g);padding:6px 9px;border-radius:99px}
 </style>
 </head>
 <body>
@@ -74,6 +76,16 @@ nav a,nav button{color:#91a0b8}nav .on{color:#fff}nav .big i{background:linear-g
     <div class="empty"><span id="lastE"></span><br><button class="btn" data-go id="lastB"></button></div>
   </section>
 
+  <section class="tab" id="t-invite">
+    <h2 id="inviteT"></h2>
+    <div class="card invite-card"><div class="invite-icon">👥</div><b id="inviteLead"></b><p id="inviteDesc"></p><button class="btn" id="inviteBtn"></button><div class="invite-link" id="inviteLink"></div></div>
+  </section>
+  <section class="tab" id="t-studio">
+    <h2 id="studioT"></h2>
+    <button class="hero studio-hero" id="studioNewBtn"><span><b id="studioNewT"></b><small id="studioNewS"></small></span><span class="plus">+</span></button>
+    <div class="row"><b id="studioMoreT"></b></div>
+    <a class="item studio-cover" href="photo.html?mode=cover"><i>▣</i><b><span id="coverT"></span><small id="coverS"></small></b><em>NEW</em><span>›</span></a>
+  </section>
   <section class="tab" id="t-res">
     <h2 id="resT"></h2>
     <div id="jobList"></div>
@@ -97,10 +109,10 @@ nav a,nav button{color:#91a0b8}nav .on{color:#fff}nav .big i{background:linear-g
 
 <nav>
   <button data-tab="home" class="on"><i>⌂</i><span id="n1"></span></button>
-  <button data-tab="res"><i>▤</i><span id="n2"></span></button>
-  <button class="big" data-go><i>✦</i><span id="n3"></span></button>
-  <a id="n4a" target="_blank" rel="noopener"><i>💬</i><span id="n4"></span></a>
-  <button data-tab="prof"><i>☺</i><span id="n5"></span></button>
+  <button data-tab="invite"><i>♧</i><span id="n2"></span></button>
+  <button class="big" data-tab="studio"><i>✦</i><span id="n3"></span></button>
+  <button data-tab="res"><i>▣</i><span id="n4"></span></button>
+  <button data-tab="prof"><i>♙</i><span id="n5"></span></button>
 </nav>
 
 <script>
@@ -109,8 +121,8 @@ if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#ffffff");tg.setBackgroundC
 const EDITOR="editor.html",SUPPORT="https://t.me/aikomron",CHANNEL="https://t.me/gapcutai",API="https://gapcut-ai.onrender.com";
 const $=id=>document.getElementById(id);
 const T={
-ru:{newT:"Монтаж видео",newS:"Загрузите ролик — GAPCUT AI сделает профессиональный монтаж",photoT:"Создать фото",lastT:"Последнее",lastE:"Здесь появятся ваши ролики. Пока пусто.",lastB:"Создать ролик",resT:"Мои ролики",resE:"Пока у вас нет готовых роликов. Создайте первое видео.",resB:"Создать ролик",n1:"Главная",n2:"Мои ролики",n3:"Монтаж",n4:"Поддержка",n5:"Профиль",profT:"Профиль",langL:"Язык интерфейса",langV:"Русский",supL:"Поддержка",chL:"Наш канал",aboutL:"О приложении",guest:"Гость",tgId:"Telegram ID",prem:"Premium"},
-tg:{newT:"Монтажи видео",newS:"Видео бор кунед — GAPCUT AI монтажи касбӣ мекунад",photoT:"Сохтани акс",lastT:"Охирин",lastE:"Дар ин ҷо видеоҳои шумо пайдо мешаванд. Ҳоло холӣ аст.",lastB:"Сохтани видео",resT:"Видеоҳои ман",resE:"Ҳоло видеои тайёр надоред. Видеои аввалини худро созед.",resB:"Сохтани видео",n1:"Асосӣ",n2:"Видеоҳои ман",n3:"Монтаж",n4:"Дастгирӣ",n5:"Профил",profT:"Профил",langL:"Забони интерфейс",langV:"Тоҷикӣ",supL:"Дастгирӣ",chL:"Канали мо",aboutL:"Дар бораи барнома",guest:"Меҳмон",tgId:"Telegram ID",prem:"Premium"}
+ru:{newT:"Монтаж видео",newS:"Загрузите ролик — GAPCUT AI сделает профессиональный монтаж",photoT:"Создать фото",lastT:"Последнее",lastE:"Здесь появятся ваши ролики. Пока пусто.",lastB:"Создать ролик",resT:"Мои ролики",resE:"Пока у вас нет готовых роликов. Создайте первое видео.",resB:"Создать ролик",n1:"Главная",n2:"Пригласить",n3:"Студия",n4:"Результаты",n5:"Профиль",inviteT:"Пригласить друзей",inviteLead:"Поделитесь GAPCUT AI",inviteDesc:"Отправьте ссылку на наш Telegram-канал друзьям и знакомым.",inviteBtn:"Пригласить в Telegram",studioT:"Студия",studioNewT:"Новый ролик",studioNewS:"Загрузите видео — создадим готовый Reels",studioMoreT:"Ещё в студии",coverT:"Обложка",coverS:"Для Reels из ролика",profT:"Профиль",langL:"Язык интерфейса",langV:"Русский",supL:"Поддержка",chL:"Официальный канал",aboutL:"О приложении",guest:"Гость",tgId:"Telegram ID",prem:"Premium"},
+tg:{newT:"Монтажи видео",newS:"Видео бор кунед — GAPCUT AI монтажи касбӣ мекунад",photoT:"Сохтани акс",lastT:"Охирин",lastE:"Дар ин ҷо видеоҳои шумо пайдо мешаванд. Ҳоло холӣ аст.",lastB:"Сохтани видео",resT:"Натиҷаҳо",resE:"Ҳоло видеои тайёр надоред. Видеои аввалини худро созед.",resB:"Сохтани видео",n1:"Асосӣ",n2:"Даъват",n3:"Студия",n4:"Натиҷаҳо",n5:"Профил",inviteT:"Дӯстатонро даъват кунед",inviteLead:"GAPCUT AI-ро мубодила кунед",inviteDesc:"Пайванди канали Telegram-и моро ба дӯстону шиносон фиристед.",inviteBtn:"Даъват тавассути Telegram",studioT:"Студия",studioNewT:"Видеои нав",studioNewS:"Видео бор кунед — Reels-и тайёр месозем",studioMoreT:"Ҳамчунин дар студия",coverT:"Обложка",coverS:"Барои Reels аз видео",profT:"Профил",langL:"Забони интерфейс",langV:"Тоҷикӣ",supL:"Дастгирӣ",chL:"Канали расмӣ",aboutL:"Дар бораи барнома",guest:"Меҳмон",tgId:"Telegram ID",prem:"Premium"}
 };
 const user=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||null;
 let L=(user&&user.language_code==="tg")?"tg":"ru";
@@ -121,7 +133,7 @@ function render(){
   const t=T[L];document.documentElement.lang=L;
   const full=user?[user.first_name,user.last_name].filter(Boolean).join(" "):"";
   const name=full||t.guest;
-  ["newT","newS","photoT","lastT","lastE","lastB","resT","resE","resB","n1","n2","n3","n4","n5","profT","langL","langV","supL","chL","aboutL"].forEach(k=>$(k).textContent=t[k]);
+  ["newT","newS","photoT","lastT","lastE","lastB","resT","resE","resB","n1","n2","n3","n4","n5","inviteT","inviteLead","inviteDesc","inviteBtn","studioT","studioNewT","studioNewS","studioMoreT","coverT","coverS","profT","langL","langV","supL","chL","aboutL"].forEach(k=>$(k).textContent=t[k]);
   $("uname").textContent=name;$("uhandle").textContent=user&&user.username?"@"+user.username:"";
   const tags=[];if(user&&user.id)tags.push(t.tgId+": "+user.id);if(user&&user.is_premium)tags.push("⭐ "+t.prem);
   $("tags").innerHTML="";tags.forEach(x=>{const s=document.createElement("span");s.className="tag";s.textContent=x;$("tags").appendChild(s)});
@@ -129,6 +141,8 @@ function render(){
   $("supA").href=SUPPORT;$("n4a").href=SUPPORT;$("chA").href=CHANNEL;
 }
 const go=()=>{location.href=EDITOR};
+const invite=()=>{const share="https://t.me/share/url?url="+encodeURIComponent(CHANNEL)+"&text="+encodeURIComponent(L==="tg"?"Ба канали расмии GAPCUT AI ҳамроҳ шав!":"Подписывайся на официальный канал GAPCUT AI!");if(tg&&tg.openTelegramLink)tg.openTelegramLink(share);else window.open(share,"_blank","noopener")};
+$("inviteBtn").onclick=invite;$("studioNewBtn").onclick=go;$("inviteLink").textContent=CHANNEL;
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=go);$("newBtn").onclick=go;
 document.querySelectorAll("nav [data-tab]").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav [data-tab]").forEach(x=>x.classList.toggle("on",x===b));
