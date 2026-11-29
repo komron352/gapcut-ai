@@ -88,6 +88,8 @@ VERSION = "3.0.0"
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
+# Server-side owner identity. Telegram initData must validate before this ID is trusted.
+OWNER_TELEGRAM_ID = os.getenv("OWNER_TELEGRAM_ID", "5475524665").strip()
 
 MINI_APP_URL = os.getenv("WEB_APP_URL", "https://gapcut-ai-web.vercel.app").strip()
 SUPPORT_URL = os.getenv("SUPPORT_URL", "https://t.me/aikomron").strip()
@@ -525,6 +527,14 @@ def require_user(*candidates):
     raise HTTPException(
         status_code=401,
         detail="Откройте Mini App через Telegram-бота.",
+    )
+
+def is_owner(user):
+    """Return True only for the configured owner from validated Telegram initData."""
+    return bool(
+        OWNER_TELEGRAM_ID
+        and user
+        and str(user.get("id", "")) == OWNER_TELEGRAM_ID
     )
 
 
@@ -4714,6 +4724,20 @@ async def generate_standalone_image(
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
     return {"status": "healthy", "service": "GAPCUT AI", "version": VERSION}
+
+@app.get("/api/me")
+async def api_me(
+    x_init_data: str = Header(default=""),
+    init_data: str = Query(default=""),
+):
+    user = require_user(x_init_data, init_data)
+    owner = is_owner(user)
+    return {
+        "telegram_id": str(user["id"]),
+        "role": "owner" if owner else "user",
+        "is_owner": owner,
+        "unlimited_access": owner,
+    }
 
 
 # ---------------------------------------------------------
