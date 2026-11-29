@@ -4692,7 +4692,6 @@ def _compose_cover_image(image_bytes, title):
 
 
 @app.post("/api/covers/flux")
-@app.post("/api/covers/leonardo", include_in_schema=False)  # backwards-compatible route
 async def generate_flux_cover(
     image: UploadFile = File(...),
     title: str = Form(...),
@@ -4762,6 +4761,8 @@ async def generate_flux_cover(
             try:
                 payload = response.json()
                 encoded_image = (payload.get("result") or {}).get("image")
+                if isinstance(encoded_image, str) and encoded_image.startswith("data:"):
+                    encoded_image = encoded_image.split(",", 1)[-1]
                 if not encoded_image and payload.get("success") is False:
                     raise ValueError(str(payload.get("errors") or "Cloudflare generation failed"))
                 if not encoded_image:
