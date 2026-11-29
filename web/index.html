@@ -158,6 +158,7 @@ function render(){
   avatar($("av"),name);
   $("supA").href=SUPPORT;$("chA").href=CHANNEL;$("telegramA").href="https://t.me/"+(user&&user.username?user.username:"aikomron");
 }
+const invite=()=>{const share="https://t.me/share/url?url="+encodeURIComponent(CHANNEL)+"&text="+encodeURIComponent(L==="tg"?"Ба канали расмии GAPCUT AI ҳамроҳ шав!":"Подписывайся на официальный канал GAPCUT AI!");if(tg&&tg.openTelegramLink)tg.openTelegramLink(share);else window.open(share,"_blank","noopener")};
 const go=()=>{location.href=EDITOR};
 const setTheme=mode=>{document.body.classList.toggle("light",mode==="light");$("themeValue").textContent=mode==="light"?"Светлая":"Тёмная";$("themeBtn").textContent=mode==="light"?"☾":"☼";try{localStorage.setItem("gc_theme",mode)}catch(e){}};
 let theme="dark";try{theme=localStorage.getItem("gc_theme")||"dark"}catch(e){}setTheme(theme);
@@ -166,7 +167,6 @@ $("noticeBtn").onclick=()=>{if(tg&&tg.showAlert)tg.showAlert(L==="tg"?"Ҳоло 
 $("tokenBtn").onclick=()=>{if(tg&&tg.openTelegramLink)tg.openTelegramLink(SUPPORT)};
 $("topupBtn").onclick=()=>{if(tg&&tg.openTelegramLink)tg.openTelegramLink(SUPPORT);else window.open(SUPPORT,"_blank","noopener")};
 $("inviteProfileBtn").onclick=invite;
-const invite=()=>{const share="https://t.me/share/url?url="+encodeURIComponent(CHANNEL)+"&text="+encodeURIComponent(L==="tg"?"Ба канали расмии GAPCUT AI ҳамроҳ шав!":"Подписывайся на официальный канал GAPCUT AI!");if(tg&&tg.openTelegramLink)tg.openTelegramLink(share);else window.open(share,"_blank","noopener")};
 $("inviteBtn").onclick=invite;$("studioNewBtn").onclick=go;$("inviteLink").textContent=CHANNEL;
 $("inviteProfileT").textContent=L==="tg"?"Дӯстро даъват кунед":"Пригласить друга";$("inviteProfileS").textContent=L==="tg"?"Пайванди GAPCUT AI-ро фиристед":"Поделитесь ссылкой на GAPCUT AI";$("balanceLabel").textContent=L==="tg"?"Баланси шумо":"Ваш баланс";$("balanceValue").textContent="0";$("topupBtn").textContent=L==="tg"?"Пур кардани баланс":"Пополнить баланс";$("themeLabel").textContent=L==="tg"?"Мавзӯъ":"Тема";$("loginLabel").textContent=L==="tg"?"Вуруд ва огоҳиномаҳо":"Вход и уведомления";
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=go);$("newBtn").onclick=go;
