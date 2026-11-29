@@ -4644,6 +4644,16 @@ def _compose_cover_image(image_bytes, title):
         resampling = getattr(Image, "Resampling", Image).LANCZOS
         image = image.resize((1080, 1920), resampling).convert("RGBA")
 
+        # A soft full-width cinematic fade hides stray model artifacts in the title-safe zone.
+        fade = Image.new("RGBA", image.size, (0, 0, 0, 0))
+        fade_draw = ImageDraw.Draw(fade)
+        fade_start = 900
+        for fy in range(fade_start, image.height):
+            t = (fy - fade_start) / max(1, image.height - fade_start)
+            alpha = int(205 * (t ** 1.35))
+            fade_draw.line((0, fy, image.width, fy), fill=(3, 5, 14, alpha))
+        image = Image.alpha_composite(image, fade)
+
         title = " ".join(str(title).split())[:90]
         overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
