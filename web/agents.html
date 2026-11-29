@@ -42,7 +42,7 @@ button.run{width:100%;border:0;border-radius:16px;padding:15px;background:var(--
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#100d18");tg.setBackgroundColor("#100d18")}catch(e){}}
 const API="https://gapcut-ai.onrender.com";const $=id=>document.getElementById(id);
-$("back").onclick=()=>location.href="index.html";
+$("back").onclick=()=>location.href="index.html";const incoming=new URLSearchParams(location.search).get("brief");if(incoming){$("prompt").value=incoming;}
 const isTg=!tg||!tg.initDataUnsafe||!tg.initDataUnsafe.user||tg.initDataUnsafe.user.language_code==="tg";
 if(!isTg){$("headline").innerHTML="One idea.<br>Five specialists.";$("intro").textContent="Five AI agents work in sequence: script, direction, editing, subtitles and quality control. Each specialist builds on the previous result.";$("promptLabel").textContent="Describe your video idea";$("prompt").placeholder="Example: a 30-second Reel about using AI in small business...";$("languageLabel").textContent="Output language";$("run").textContent="✦ Run all 5 agents";}
 function addStage(stage,index,total){const d=document.createElement("details");d.className="stage"+(index===total-1?" final":"");if(index===total-1)d.open=true;const s=document.createElement("summary");s.textContent=(index+1)+". "+stage.name;const b=document.createElement("div");b.className="body";b.textContent=stage.output;d.append(s,b);$("results").append(d)}
