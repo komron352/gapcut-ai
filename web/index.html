@@ -147,6 +147,12 @@ function render(){
   const name=full||t.guest;
   ["newT","newS","photoT","lastT","lastE","lastB","resT","resE","resB","n1","n2","n3","n4","n5","inviteT","inviteLead","inviteDesc","inviteBtn","studioT","studioNewT","studioNewS","studioMoreT","coverT","coverS","profT","langL","langV","supL","chL","aboutL"].forEach(k=>$(k).textContent=t[k]);
   $("uname").textContent=name;$("uhandle").textContent=user&&user.username?"@"+user.username:"";
+  $("inviteProfileT").textContent=L==="tg"?"Дӯстро даъват кунед":"Пригласить друга";
+  $("inviteProfileS").textContent=L==="tg"?"Пайванди GAPCUT AI-ро фиристед":"Поделитесь ссылкой на GAPCUT AI";
+  $("balanceLabel").textContent=L==="tg"?"Баланси шумо":"Ваш баланс";
+  $("topupBtn").textContent=L==="tg"?"Пур кардани баланс":"Пополнить баланс";
+  $("themeLabel").textContent=L==="tg"?"Мавзӯъ":"Тема";
+  $("loginLabel").textContent=L==="tg"?"Вуруд ва огоҳиномаҳо":"Вход и уведомления";
   const tags=[];if(user&&user.id)tags.push(t.tgId+": "+user.id);if(user&&user.is_premium)tags.push("⭐ "+t.prem);
   $("tags").innerHTML="";tags.forEach(x=>{const s=document.createElement("span");s.className="tag";s.textContent=x;$("tags").appendChild(s)});
   avatar($("av"),name);
