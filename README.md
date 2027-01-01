@@ -2,9 +2,23 @@
 
 Telegram bot and Mini App for AI-assisted video editing and Reels covers.
 
+## Tokens, purchases and invitations
+
+- New user: `FREE_TOKENS` (4). One video costs `VIDEO_COST` (2), one cover `COVER_COST` (1). A failed job returns its tokens.
+- Packs are sold for Telegram Stars: `TOKEN_PACKS`, `tokens:stars` separated by commas (`10:100,30:250,100:700`).
+- Inviter reward: `INVITE_TOKENS` (2), after the friend's first finished work.
+- All of these are optional Render environment variables. The owner (`OWNER_TELEGRAM_ID`) is never charged.
+- Owner commands in the bot: `/give <user id> <tokens>` and `/refund <payment id>`.
+
+Render wipes the disk on restart, so balances and the list of finished videos live in `osoni_data.json`, a pinned
+message in the owner's chat with the bot (`wallet.py`). **Do not delete that message.** Purchases are also checked against
+Telegram's own payment list. Finished videos stay in the app for 2 days.
+
+`/health` shows `wallet: true` when the storage works and `covers: true` when the Cloudflare keys are set.
+
 ## AI cover generator — Cloudflare Workers AI
 
-The cover generator uses **FLUX.2 [klein] 4B** through the Cloudflare Workers AI REST API. It accepts a user photo or a selected video frame, generates a cinematic 9:16 background while using the uploaded image as an identity reference, then typesets the exact headline on the backend for legible Tajik/Russian text.
+`cover.html` sends up to 3 photos and a headline. The LLM works out the scene, objects and the words to highlight from the headline, **FLUX.2 [klein] 4B** (Cloudflare Workers AI) makes the picture, and `covers.py` sets the exact text in 9:16 or 16:9. If Cloudflare is not available, the text goes on the user's own photo and no token is charged.
 
 ### Required Render environment variables
 
