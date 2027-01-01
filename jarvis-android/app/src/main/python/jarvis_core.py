@@ -7,6 +7,7 @@ import re
 
 from openjarvis.agents._stubs import AgentContext
 from openjarvis.agents.orchestrator import OrchestratorAgent
+from openjarvis.core.events import EventBus, EventType
 from openjarvis.core.types import Conversation, Message, Role, ToolResult
 from openjarvis.engine._base import EngineConnectionError
 from openjarvis.engine._openai_compat import _OpenAICompatibleEngine
@@ -48,6 +49,7 @@ PHONE_TOOLS = (
     ("open_app", "Open an installed app.", _schema(name=(str, "App name as on the phone, e.g. YouTube")), ["name"]),
     ("set_alarm", "Set an alarm.", _schema(hour=(int, "0-23"), minute=(int, "0-59"), label=(str, "Short label")), ["hour", "minute"]),
     ("set_timer", "Start a countdown timer.", _schema(seconds=(int, "Length in seconds")), ["seconds"]),
+    ("open_calendar", "Open the calendar app.", _schema(), []),
     ("dial", "Open the dialer with a phone number.", _schema(number=(str, "Phone number given by the user")), ["number"]),
     ("write_sms", "Prepare a text message.", _schema(number=(str, "Phone number, may be empty"), text=(str, "Message")), ["text"]),
     ("open_url", "Open a web page in the browser.", _schema(url=(str, "Full https address")), ["url"]),
@@ -103,6 +105,10 @@ def ask(text, history, settings, phone):
     if not key.isascii():
         return json.dumps({"error": "Калиди API нодуруст аст. Онро аз нав нусха кунед.", "settings": True})
     engine = _Engine(settings.get("host") or host, api_key=key, timeout=60.0)
+    bus = EventBus()
+    bus.subscribe(EventType.TOOL_CALL_START, lambda e: phone.event(json.dumps({"name": e.data["tool"], "phase": "start"})))
+    bus.subscribe(EventType.TOOL_CALL_END, lambda e: phone.event(
+        json.dumps({"name": e.data["tool"], "phase": "end", "ok": bool(e.data["success"])})))
     now = datetime.datetime.now()
     conversation = Conversation(messages=[
         Message(role=Role.USER if m["role"] == "user" else Role.ASSISTANT, content=m["text"])
@@ -110,8 +116,9 @@ def ask(text, history, settings, phone):
     agent = OrchestratorAgent(
         engine, (settings.get("model") or "").strip() or model,
         tools=[WebSearchTool(), CalculatorTool()] + [PhoneTool(phone, *tool) for tool in PHONE_TOOLS],
-        max_turns=6, temperature=0.4, max_tokens=2048, parallel_tools=False,
-        system_prompt=PROMPT.format(now=now.strftime("%Y-%m-%d %H:%M"), day=WEEKDAYS[now.weekday()]))
+        max_turns=6, temperature=0.4, max_tokens=2048, parallel_tools=False, bus=bus,
+        system_prompt=PROMPT.format(now=now.strftime("%Y-%m-%d %H:%M"), day=WEEKDAYS[now.weekday()])
+        + (f"\nThe user's name is {settings['name'][:60]}." if settings.get("name") else ""))
     try:
         result = agent.run(text, AgentContext(conversation=conversation))
     except EngineConnectionError as error:

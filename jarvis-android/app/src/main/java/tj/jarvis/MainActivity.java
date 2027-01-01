@@ -14,6 +14,7 @@ import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -72,14 +73,14 @@ public class MainActivity extends Activity {
             try {
                 asr();
             } catch (Throwable e) {
-                fail("Модели шунавоӣ кушода нашуд.", e);
+                broken("Модели шунавоӣ кушода нашуд. Барномаро аз нав кушоед.", e);
             }
         });
         brain.execute(() -> {
             try {
                 core();
             } catch (Throwable e) {
-                fail("Ядрои OpenJarvis кушода нашуд.", e);
+                broken("Ядрои OpenJarvis кушода нашуд. Барномаро аз нав кушоед.", e);
             }
         });
     }
@@ -107,8 +108,9 @@ public class MainActivity extends Activity {
         else send("error", "Барои гап задан ба микрофон иҷозат диҳед.");
     }
 
-    private void send(String event, Object data) {
-        String value = data instanceof String ? JSONObject.quote((String) data) : String.valueOf(data);
+    private void send(String event, String data) {
+        boolean json = event.equals("sound") || event.equals("tool") || event.equals("reply");
+        String value = json ? data : JSONObject.quote(data);
         runOnUiThread(() -> {
             if (page && !isDestroyed()) web.evaluateJavascript("J.on('" + event + "'," + value + ")", null);
         });
@@ -117,6 +119,18 @@ public class MainActivity extends Activity {
     private void fail(String message, Throwable e) {
         Log.e(TAG, message, e);
         send("error", message);
+    }
+
+    private void broken(String message, Throwable e) {
+        Log.e(TAG, message, e);
+        send("broken", message);
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("J.back()", handled -> {
+            if (!"true".equals(handled)) moveTaskToBack(true);
+        });
     }
 
     private PyObject core() {
@@ -188,7 +202,7 @@ public class MainActivity extends Activity {
                 } else {
                     silent++;
                 }
-                send("level", Math.min(1, level * 8));
+                send("sound", sound(audio, size - n, size));
                 if (loud >= 4 && silent >= 30) break; // 1.5 s of silence after speech
                 if (loud < 4 && silent >= 160) break; // nobody spoke for 8 s
             }
@@ -207,8 +221,38 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** What the page draws: loudness 0..1 and 32 points of the sound wave. */
+    static String sound(float[] audio, int from, int to) {
+        double sum = 0;
+        for (int i = from; i < to; i++) sum += audio[i] * audio[i];
+        StringBuilder text = new StringBuilder("[");
+        text.append(Math.round(100 * Math.min(1, 6 * Math.sqrt(sum / Math.max(1, to - from)))) / 100.0).append(",[");
+        for (int i = 0; i < 32; i++) {
+            double v = audio[from + (int) ((long) (to - from - 1) * i / 31)];
+            v = Math.signum(v) * Math.min(1, Math.sqrt(Math.abs(v)) * 1.3); // quiet sounds are visible too
+            text.append(i == 0 ? "" : ",").append(Math.round(v * 100) / 100.0);
+        }
+        return text.append("]]").toString();
+    }
+
+    /** Shows the voice at the moment it is heard, not when it is put into the buffer. */
+    private void meter(AudioTrack track, float[] spoken, int id) {
+        try {
+            int block = Tts.RATE / 20;
+            while (id == speechId) {
+                int at = track.getPlaybackHeadPosition();
+                if (at >= block && at <= spoken.length) send("sound", sound(spoken, at - block, at));
+                Thread.sleep(45);
+            }
+        } catch (InterruptedException | IllegalStateException e) {
+            // the track is finished
+        }
+    }
+
     private void say(String text, int id) {
         AudioTrack track = null;
+        Thread meter = null;
+        float[] spoken = new float[Tts.RATE * 180]; // three minutes of voice at most
         try {
             long written = 0;
             for (PyObject part : core().callAttr("speech_parts", text).asList()) {
@@ -227,8 +271,13 @@ public class MainActivity extends Activity {
                             .setBufferSizeInBytes(Tts.RATE * 4).build();
                     track.play();
                     send("state", "speaking");
+                    AudioTrack playing = track;
+                    meter = new Thread(() -> meter(playing, spoken, id), "meter");
+                    meter.start();
                 }
+                if (written + audio.length + Tts.RATE > spoken.length) break;
                 float[] padded = java.util.Arrays.copyOf(audio, audio.length + Tts.RATE / 5); // a breath
+                System.arraycopy(padded, 0, spoken, (int) written, padded.length);
                 for (int at = 0; at < padded.length && id == speechId; ) {
                     int n = track.write(padded, at, Math.min(1600, padded.length - at), AudioTrack.WRITE_BLOCKING);
                     if (n <= 0) return;
@@ -245,6 +294,14 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             fail("Ҷавобро бо овоз хонда натавонистам.", e);
         } finally {
+            if (meter != null) {
+                meter.interrupt();
+                try {
+                    meter.join();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
             if (track != null) {
                 if (id != speechId) track.pause();
                 track.release();
@@ -275,7 +332,8 @@ public class MainActivity extends Activity {
             brain.execute(() -> {
                 String reply;
                 try {
-                    reply = core().callAttr("ask", text, history, settings(), new Phone(MainActivity.this)).toString();
+                    reply = core().callAttr("ask", text, history, settings(), new Phone(MainActivity.this,
+                            event -> send("tool", "{\"id\":" + id + "," + event.substring(1)))).toString();
                 } catch (Throwable e) {
                     Log.e(TAG, "ask", e);
                     reply = "{\"error\":\"Хатои дохилӣ рӯй дод. Бори дигар кӯшиш кунед.\"}";
@@ -303,6 +361,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveSettings(String json) {
             prefs.edit().putString("settings", json).apply();
+        }
+
+        @JavascriptInterface
+        public void haptic(String kind) {
+            boolean strong = android.os.Build.VERSION.SDK_INT >= 30;
+            int effect = kind.equals("done") && strong ? HapticFeedbackConstants.CONFIRM
+                    : kind.equals("start") ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.VIRTUAL_KEY;
+            runOnUiThread(() -> web.performHapticFeedback(effect));
         }
 
         @JavascriptInterface

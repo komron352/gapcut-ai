@@ -9,14 +9,22 @@ import android.net.Uri;
 import android.os.BatteryManager;
 import android.provider.AlarmClock;
 import java.util.Locale;
+import java.util.function.Consumer;
 import org.json.JSONObject;
 
 /** What Jarvis can do with the phone. Calls and messages are only prepared: the person presses the button. */
 public final class Phone {
     private final Activity activity;
+    private final Consumer<String> listener;
 
-    Phone(Activity activity) {
+    Phone(Activity activity, Consumer<String> listener) {
         this.activity = activity;
+        this.listener = listener;
+    }
+
+    /** jarvis_core.py tells when a tool starts and ends: {"name":..., "phase":"start"|"end", "ok":...} */
+    public void event(String json) {
+        listener.accept(json);
     }
 
     /** Called from jarvis_core.py. Returns a short result for the model; an exception means failure. */
@@ -37,6 +45,9 @@ public final class Phone {
                         .putExtra(AlarmClock.EXTRA_LENGTH, a.getInt("seconds"))
                         .putExtra(AlarmClock.EXTRA_SKIP_UI, true));
                 return "The timer was sent to the clock app.";
+            case "open_calendar":
+                start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR));
+                return "The calendar is open.";
             case "dial":
                 start(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", a.getString("number"), null)));
                 return "The dialer is open with the number; the user has to press call.";

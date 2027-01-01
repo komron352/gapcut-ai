@@ -10,6 +10,10 @@ It has nothing to do with the Telegram bot in this repository, except that the T
 | Language model: Groq or OpenRouter, with the user's own key | internet |
 | Text to speech (`Tts.java`, `tajik_text.py`) | phone |
 
+The screen is a local web page (`app/src/main/assets/ui`). `core.js` draws the AI core with WebGL. Its state is the real state of
+the app: microphone and voice samples come from `MainActivity.sound()`, tool progress from the OpenJarvis event bus.
+It draws 60 frames a second while working, 30 when idle and none when hidden. `hero.webp` comes from the owner's own design.
+
 Android 8 or newer, 64-bit ARM. Calls and text messages are only prepared; the user presses the button.
 
 ## Build

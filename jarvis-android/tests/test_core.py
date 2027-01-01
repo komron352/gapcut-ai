@@ -31,7 +31,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 class Phone:
     def __init__(self):
-        self.calls = []
+        self.calls, self.events = [], []
+
+    def event(self, text):
+        self.events.append(json.loads(text))
 
     def run(self, name, arguments):
         self.calls.append((name, json.loads(arguments)))
@@ -65,6 +68,7 @@ class Core(unittest.TestCase):
                          history=[{"role": "user", "text": "а"}, {"role": "assistant", "text": "б"}])
         self.assertEqual(reply, {"text": "Тайёр", "tools": ["set_alarm"]})
         self.assertEqual(self.phone.calls, [("set_alarm", {"hour": 7, "minute": 30})])
+        self.assertEqual(self.phone.events, [{"name": "set_alarm", "phase": "start"}, {"name": "set_alarm", "phase": "end", "ok": True}])
         self.assertEqual([m["role"] for m in requests[0]["messages"]], ["system", "user", "assistant", "user"])
 
     def test_calculator(self):
