@@ -108,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.6.1"
+VERSION = "3.7.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -5491,7 +5491,7 @@ async def create_ai_cover(
     fmt: str = Form("9:16"),
     x_init_data: str = Header(default=""),
 ):
-    """The user's own photo, untouched, with a 3D headline and objects the AI picks for the topic."""
+    """The user's own photo with a bright headline, a short list and objects the AI picks for the topic."""
     user = require_user(x_init_data)
     if covers is None:
         raise HTTPException(status_code=503, detail="Обложки сейчас недоступны.")

@@ -18,7 +18,7 @@ Telegram's own payment list. Finished videos stay in the app for 2 days.
 
 ## AI cover generator — Cloudflare Workers AI
 
-`cover.html` sends up to 3 photos and a headline. The first photo is used as it is: **the person is never redrawn**, only the background around the photo is extended. The LLM picks two objects for the topic, **FLUX.2 [klein] 4B** (Cloudflare Workers AI) makes them on a green background, and `covers.py` cuts them out and adds the headline on 3D plates in 9:16 or 16:9. Extra photos take the places of the objects. If no object can be made, the cover is free.
+`cover.html` sends up to 3 photos and a headline. The first photo is used as it is: **the person is never redrawn**, only the surroundings are tinted and melt into a dark coloured background. The LLM picks two objects, the translation and the list for the topic, **FLUX.2 [klein] 4B** (Cloudflare Workers AI) makes them on a green background, and `covers.py` cuts them out and adds the slanted white and gold headline, its Russian meaning, a short check list and curves of light in 9:16 or 16:9. The LLM picks one of five colour themes. Extra photos take the places of the objects. If no object can be made, the cover is free.
 
 ### Required Render environment variables
 
