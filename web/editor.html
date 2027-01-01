@@ -258,15 +258,15 @@ footer{color:#8e829f}
   </div>
   <div class="control-sub">Ранги калимаҳои муҳим</div>
   <div class="choice-strip" id="colorChoices">
-    <button class="choice color-choice" data-color="FF2A1F"><i class="dot" style="background:#ff2a1f"></i> Сурх</button>
+    <button class="choice color-choice active" data-color="FF2A1F"><i class="dot" style="background:#ff2a1f"></i> Сурх</button>
     <button class="choice color-choice" data-color="FFC94A"><i class="dot" style="background:#ffc94a"></i> Янтарь</button>
-    <button class="choice color-choice active" data-color="4AA8FF"><i class="dot" style="background:#4aa8ff"></i> Лазурь</button>
+    <button class="choice color-choice" data-color="4AA8FF"><i class="dot" style="background:#4aa8ff"></i> Лазурь</button>
     <button class="choice color-choice" data-color="A8E632"><i class="dot" style="background:#a8e632"></i> Лайм</button>
     <button class="choice color-choice" data-color="FF5E9C"><i class="dot" style="background:#ff5e9c"></i> Розовый</button>
     <button class="choice color-choice" data-color="FFFFFF"><i class="dot" style="background:#fff"></i> Белый</button>
   </div>
-  <div class="control-row"><div class="control-label">Ороиши субтитр</div><select class="value-select" id="captionStyle"><option value="neon">✦ Neon Glass</option><option value="brandly" selected>Динамикӣ</option><option value="viral">Viral</option><option value="classic">Классикӣ</option><option value="cinema">Cinema</option><option value="podcast">Podcast</option><option value="karaoke">Karaoke</option><option value="minimal">Minimal</option></select></div>
-  <div id="contactRow" class="hidden" style="margin:10px 0"><div class="control-label">Тамос дар охири видео</div><div class="control-sub">WhatsApp, Telegram ё Instagram — дар панели охирин нишон дода мешавад</div><input id="contact" type="text" maxlength="28" placeholder="+992 ... ё @username" style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit"></div>
+  <div class="control-row"><div class="control-label">Ороиши субтитр</div><select class="value-select" id="captionStyle"><option value="neon" selected>✦ Neon Glass</option><option value="brandly">Динамикӣ</option><option value="viral">Viral</option><option value="classic">Классикӣ</option><option value="cinema">Cinema</option><option value="podcast">Podcast</option><option value="karaoke">Karaoke</option><option value="minimal">Minimal</option></select></div>
+  <div id="contactRow" style="margin:10px 0"><div class="control-label">Тамос дар охири видео</div><div class="control-sub">WhatsApp, Telegram ё Instagram — дар панели охирин нишон дода мешавад</div><input id="contact" type="text" maxlength="28" placeholder="+992 ... ё @username" style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit"></div>
   <div class="control-row"><div class="control-label">Андозаи матн</div><select class="value-select" id="captionSize"><option value="s">Хурд</option><option value="m">Миёна</option><option value="l" selected>Калон</option></select></div>
   <div class="control-row"><div class="control-label">Ҷойгиршавӣ</div><select class="value-select" id="captionPosition"><option value="auto">Автоматӣ</option><option value="center">Марказ</option><option value="top">Боло</option></select></div>
   <div class="control-row"><div><div class="control-label">Эмодзиҳо</div><div class="control-sub">Дар матн эмодзиҳои мувофиқ илова шаванд</div></div><button class="switch" data-setting="emojis"></button></div>
@@ -282,7 +282,7 @@ footer{color:#8e829f}
   <div class="control-row"><div><div class="control-label">Ҳаракати камера</div><div class="control-sub">Zoom ва ҳаракати сабук</div></div><button class="switch on" data-setting="camera"></button></div>
   <div class="control-row"><div><div class="control-label">Наезд камера дар оғоз</div><div class="control-sub">Zoom-in барои ҷалби диққат</div></div><button class="switch on" data-setting="introZoom"></button></div>
   <div class="control-row"><div class="control-label">Буридани видео</div><select class="value-select" id="cutMode"><option value="light">Сабук</option><option value="normal">Мӯътадил</option><option value="tight">Динамикӣ</option><option value="off">Бе буридан</option></select></div>
-  <div class="control-row"><div class="control-label">Суръати коркард</div><select class="value-select" id="quality"><option value="fast">Оддӣ</option><option value="best">Сифати баланд</option></select></div>
+  <div class="control-row"><div class="control-label">Суръати коркард</div><select class="value-select" id="quality"><option value="fast">Оддӣ</option><option value="best" selected>Сифати баланд</option></select></div>
 </section>
 
 <section class="card">
@@ -404,9 +404,9 @@ let selectedFile=null;
 let completedJobId=null;
 let transcriptLines=[];
 let settings={
-  style:"brandly", language:"tg", pauses:true, fillers:true,
-  captions:true, images:true, format:"9:16", textSounds:true, font:"Montserrat", emojis:false, cards:true, hook:false, camera:true, introZoom:true, accent:"4AA8FF",
-  cutMode:"light", captionSize:"l", captionPosition:"center", captionAccent:"#4AA8FF"
+  style:"neon", language:"tg", pauses:true, fillers:true,
+  captions:true, images:true, format:"9:16", textSounds:true, font:"Montserrat", emojis:false, cards:true, hook:false, camera:true, introZoom:true, accent:"FF2A1F",
+  cutMode:"light", captionSize:"l", captionPosition:"center", captionAccent:"#FF2A1F"
 };
 $("transcriptLanguage").onchange=e=>settings.language=e.target.value;
 let busy=false;
@@ -503,7 +503,7 @@ $("start").onclick=async()=>{
   setStatus("Подготавливаем отправку видео на сервер…",2);
   try{
     const renderSettings={
-      style:settings.style||"brandly",
+      style:settings.style||"neon",
       video_format:settings.format,
       subtitles:settings.captions?"1":"0",
       emojis:settings.emojis?"1":"0",
@@ -513,7 +513,7 @@ $("start").onclick=async()=>{
       cut:settings.cutMode||"light",
       size:settings.captionSize||"l",
       position:settings.captionPosition||"auto",
-      accent:settings.accent||"4AA8FF",
+      accent:settings.accent||"FF2A1F",
       sfx:settings.textSounds?"1":"0",
       sound:settings.textSounds?"normal":"off",
       camera:settings.camera?"dynamic":"off",
