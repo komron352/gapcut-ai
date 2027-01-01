@@ -108,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.10.0"
+VERSION = "3.10.1"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -886,9 +886,9 @@ def get_output_size(video_format, display_width, display_height):
 
 
 def picture_quality(duration):
-    """Encoder settings for the finished video: as good as fits into one Telegram file of 49 MB."""
-    rate = int(min(12_000_000, 44_000_000 * 8 / (max(1.0, min(float(MAX_DURATION), duration)) + 2) - 200_000))
-    return ["-crf", "18", "-maxrate", str(rate), "-bufsize", str(rate * 2)]
+    """Encoder settings for the finished video: good, yet small enough to reach the chat from a slow server."""
+    rate = int(min(8_000_000, 30_000_000 * 8 / (max(1.0, min(float(MAX_DURATION), duration)) + 2) - 200_000))
+    return ["-crf", "20", "-maxrate", str(rate), "-bufsize", str(rate * 2)]
 
 
 def get_video_filter(video_format, width, height):
@@ -3139,7 +3139,7 @@ def pick_video_file(files):
 
 
 # How the last call of each AI service ended; /health shows it, without any content.
-LAST_ANSWER = {"ai": "not used yet", "pictures": "not used yet"}
+LAST_ANSWER = {"ai": "not used yet", "pictures": "not used yet", "chat_file": "not used yet"}
 
 
 def llm_routes():
@@ -5235,59 +5235,79 @@ async def video_thumbnail(path):
         return None
 
 
+async def send_link(job, text):
+    """A button that downloads the finished video straight from this server."""
+    keyboard = main_keyboard()
+    if PUBLIC_API_URL:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text="⬇️ Боргирии видео", url=PUBLIC_API_URL + file_path_for(job["id"]),
+        )]])
+    await bot.send_message(int(job["user_id"]), text, reply_markup=keyboard)
+
+
 async def deliver_to_chat(job):
     """Send the finished video to the user's chat as a file; the outcome is kept for the Mini App.
 
-    Telegram compresses an ordinary video message again, a file arrives exactly as it was made."""
+    Telegram compresses an ordinary video message again, a file arrives exactly as it was made.
+    If the file does not get through at once, the user gets a download button: never silence."""
     if job.get("delivery") == "sending":
         return
     job["delivery"], job["delivery_error"] = "sending", ""
     path = Path(job["output"])
     caption = "✅ Видеои шумо тайёр аст! / Ваш ролик готов!"
-    sent = None
     error_text = "Telegram файлро қабул накард. Боз кӯшиш кунед."
+    linked = False
     for attempt in range(3):
+        started, size = time.monotonic(), 0
         try:
-            chat_id = int(job["user_id"])
-            if path.stat().st_size > TELEGRAM_FILE_LIMIT:
-                keyboard = main_keyboard()
-                if PUBLIC_API_URL:
-                    keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-                        text="⬇️ Боргирии видео", url=PUBLIC_API_URL + file_path_for(job["id"]),
-                    )]])
-                await bot.send_message(
-                    chat_id, caption + "\nФайл барои чат калон аст, онро бо тугма гиред.",
-                    reply_markup=keyboard,
-                )
-            else:
-                sent = await bot.send_document(
-                    chat_id=chat_id,
-                    document=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
-                    thumbnail=await video_thumbnail(path) if attempt < 2 else None,
-                    # Without this Telegram turns an MP4 file into an ordinary video.
-                    disable_content_type_detection=True,
-                    # The default of 60 s is too short for a slow server connection.
-                    caption=caption, request_timeout=300,
-                )
+            size = path.stat().st_size
+            if size > TELEGRAM_FILE_LIMIT:
+                await send_link(job, caption + "\nФайл барои чат калон аст, онро бо тугма гиред.")
+                job["delivery"] = "sent"
+                return
+            sent = await bot.send_document(
+                chat_id=int(job["user_id"]),
+                document=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
+                thumbnail=await video_thumbnail(path) if attempt == 0 else None,
+                # Without this Telegram turns an MP4 file into an ordinary video.
+                disable_content_type_detection=True,
+                # The server's connection can be slow: 15 minutes, the default is 60 s.
+                caption=caption, request_timeout=900,
+            )
             job["delivery"] = "sent"
-            media = getattr(sent, "video", None) or getattr(sent, "document", None)
+            LAST_ANSWER["chat_file"] = (
+                f"ok, {size / 1e6:.0f} MB in {time.monotonic() - started:.0f} s, attempt {attempt + 1}")
+            media = getattr(sent, "document", None) or getattr(sent, "video", None)
             if media:  # Telegram keeps the file, so the list survives a restart of the server
                 WALLET.keep_video(job["id"], job["user_id"], job.get("filename", "Видео"),
-                                  media.file_id, path.stat().st_size, job.get("done_at") or time.time())
+                                  media.file_id, size, job.get("done_at") or time.time())
             logger.info("Job %s delivered to chat", job["id"])
             return
         except TelegramForbiddenError:
             logger.warning("Job %s: the user has not started the bot or blocked it", job["id"])
+            LAST_ANSWER["chat_file"] = "the user has not started the bot or blocked it"
             error_text = "Ботро кушоед ва /start-ро пахш кунед, баъд боз фиристед."
             break
         except TelegramRetryAfter as error:
             logger.warning("Job %s: Telegram asks to wait %s s", job["id"], error.retry_after)
+            LAST_ANSWER["chat_file"] = "Telegram asks to wait"
             await asyncio.sleep(min(60, error.retry_after + 1))
-        except Exception:
+        except Exception as error:
             logger.exception("Job %s: sending to chat failed, attempt %s", job["id"], attempt + 1)
+            reason = f" ({error.message[:80]})" if isinstance(error, TelegramBadRequest) else ""
+            LAST_ANSWER["chat_file"] = (
+                f"{type(error).__name__}{reason}, {size / 1e6:.0f} MB, "
+                f"{time.monotonic() - started:.0f} s, attempt {attempt + 1}")
             if not path.exists():
                 error_text = "Файл дигар дар сервер нест. Монтажро аз нав оғоз кунед."
                 break
+            if not linked:
+                try:
+                    await send_link(job, caption + "\nФайл ҳоло ба чат нарафт, боз мефиристам. "
+                                                   "Онро ҳозир бо тугма гирифтан мумкин аст.")
+                    linked = True
+                except Exception:
+                    logger.exception("Job %s: the download button was not sent", job["id"])
             await asyncio.sleep(3 * (attempt + 1))
     job["delivery"], job["delivery_error"] = "failed", error_text
 
