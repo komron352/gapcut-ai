@@ -1,0 +1,35 @@
+/* Edit templates shown in the editor gallery.
+   To add one: append an entry, then run  python tools/make_previews.py <id>  to create
+   web/assets/styles/<id>.mp4 and <id>.webp. "style" must be in ALLOWED_STYLES in bot.py. */
+window.GAPCUT_STYLES = [
+  { "id": "neon", "style": "neon", "accent": "FF2A1F", "isNew": true,
+    "name": { "tg": "Neon Glass", "ru": "Neon Glass" },
+    "about": { "tg": "AI-графика, карточкаҳо, матн паси сар", "ru": "AI-графика, карточки, текст за головой" } },
+  { "id": "neon_lime", "style": "neon", "accent": "A8E632", "isNew": true,
+    "name": { "tg": "Neon Лайм", "ru": "Neon Лайм" },
+    "about": { "tg": "Технология, AI, лайфхакҳо", "ru": "Технологии, нейросети, лайфхаки" } },
+  { "id": "brandly", "style": "brandly", "accent": "4AA8FF",
+    "name": { "tg": "Динамикӣ", "ru": "Динамичный" },
+    "about": { "tg": "Матни калон бо аниматсия", "ru": "Крупный текст с анимацией" } },
+  { "id": "viral", "style": "viral", "accent": "FFC94A",
+    "name": { "tg": "Viral", "ru": "Viral" },
+    "about": { "tg": "Калимаҳои калон барои Reels", "ru": "Крупные слова для Reels" } },
+  { "id": "keyword", "style": "keyword", "accent": "A8E632",
+    "name": { "tg": "Калимаи асосӣ", "ru": "Ключевое слово" },
+    "about": { "tg": "Калимаи муҳим калон мебарояд", "ru": "Главное слово крупно" } },
+  { "id": "karaoke", "style": "karaoke", "accent": "FF5E9C",
+    "name": { "tg": "Караоке", "ru": "Караоке" },
+    "about": { "tg": "Матн ҳамроҳи овоз ранг мегирад", "ru": "Текст закрашивается за голосом" } },
+  { "id": "podcast", "style": "podcast", "accent": "FFC94A",
+    "name": { "tg": "Подкаст", "ru": "Подкаст" },
+    "about": { "tg": "Мусоҳиба ва сӯҳбат", "ru": "Интервью и разговоры" } },
+  { "id": "cinema", "style": "cinema", "accent": "FFFFFF",
+    "name": { "tg": "Кино", "ru": "Кино" },
+    "about": { "tg": "Ҳикоя, сафар, ором", "ru": "Истории, путешествия, спокойно" } },
+  { "id": "classic", "style": "classic", "accent": "FFFFFF",
+    "name": { "tg": "Классикӣ", "ru": "Классика" },
+    "about": { "tg": "Субтитри оддӣ ва равшан", "ru": "Простые чёткие субтитры" } },
+  { "id": "minimal", "style": "minimal", "accent": "FFFFFF",
+    "name": { "tg": "Минимал", "ru": "Минимал" },
+    "about": { "tg": "Матни хурд, бе изофа", "ru": "Мелкий текст, ничего лишнего" } }
+];

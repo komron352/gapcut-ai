@@ -8,6 +8,7 @@
 <title>GAPCUT AI — Editor</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="delivery.js"></script>
+<script src="styles.js"></script>
 
 <style>
 :root {
@@ -207,6 +208,19 @@ footer{color:#8e829f}
 /* iOS / Telegram WebView: let the real file input receive the tap */
 .file-picker-wrap{position:relative;width:100%;min-height:48px;margin-top:8px}
 .file-picker-wrap .btn{display:block;width:100%;height:48px;pointer-events:none}
+.style-strip{display:flex;align-items:flex-start;gap:14px;overflow-x:auto;padding:12px 6px 10px;scroll-padding:0 6px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.style-strip::-webkit-scrollbar{display:none}
+.style-card{flex:0 0 132px;width:132px;padding:0;border:0;background:none;color:inherit;text-align:left;font:inherit;scroll-snap-align:start;cursor:pointer}
+.style-media{position:relative;display:block;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#15131c;outline:3px solid transparent;outline-offset:2px;transition:outline-color .2s}
+.style-media video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;border:0;border-radius:0;margin:0;max-height:none}
+.style-card.active .style-media{outline-color:#ff3d7f}
+.style-tick{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;display:none;place-items:center;background:#ff3d7f;color:#fff;font-style:normal;font-weight:900;font-size:14px}
+.style-card.active .style-tick{display:grid}
+.style-media em{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:9px;background:#b9f227;color:#111;font-size:10px;font-weight:900;font-style:normal}
+.style-card b{display:block;margin-top:10px;font-size:14px}
+.style-card small{display:block;margin-top:3px;font-size:11px;line-height:1.35;opacity:.65}
+.style-toast{position:fixed;z-index:80;left:50%;bottom:28px;transform:translate(-50%,24px);opacity:0;pointer-events:none;background:#111;color:#fff;padding:12px 18px;border-radius:16px;font-size:13px;font-weight:700;white-space:nowrap;transition:.25s}
+.style-toast.show{opacity:1;transform:translate(-50%,0)}
 .file-input-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:5;display:block;cursor:pointer;font-size:0}
 </style>
 
@@ -243,6 +257,13 @@ footer{color:#8e829f}
 </section>
 
 <section class="card">
+  <div class="heading"><span>🎨</span> Услуби монтаж</div>
+  <div class="control-sub">Лағжонед ва услуби дилхоҳро пахш кунед</div>
+  <div class="style-strip" id="styleStrip"></div>
+  <div id="contactRow" style="margin:10px 0"><div class="control-label">Тамос дар охири видео</div><div class="control-sub">WhatsApp, Telegram ё Instagram — дар панели охирин нишон дода мешавад</div><input id="contact" type="text" maxlength="28" placeholder="+992 ... ё @username" style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit"></div>
+</section>
+
+<section class="card">
   <div class="heading"><span class="section-number">02</span> Субтитрҳо</div>
   <div class="control-row"><div><div class="control-label">Субтитрҳои автоматӣ</div><div class="control-sub">Тоҷикӣ ва русӣ аз рӯйи овоз</div></div><button class="switch on" data-setting="captions" aria-label="Субтитрҳо"></button></div>
   <div class="control-row">
@@ -266,14 +287,11 @@ footer{color:#8e829f}
     <button class="choice color-choice" data-color="FF5E9C"><i class="dot" style="background:#ff5e9c"></i> Розовый</button>
     <button class="choice color-choice" data-color="FFFFFF"><i class="dot" style="background:#fff"></i> Белый</button>
   </div>
-  <div class="control-row"><div class="control-label">Ороиши субтитр</div><select class="value-select" id="captionStyle"><option value="neon" selected>✦ Neon Glass</option><option value="brandly">Динамикӣ</option><option value="viral">Viral</option><option value="classic">Классикӣ</option><option value="cinema">Cinema</option><option value="podcast">Podcast</option><option value="karaoke">Karaoke</option><option value="minimal">Minimal</option></select></div>
-  <div id="contactRow" style="margin:10px 0"><div class="control-label">Тамос дар охири видео</div><div class="control-sub">WhatsApp, Telegram ё Instagram — дар панели охирин нишон дода мешавад</div><input id="contact" type="text" maxlength="28" placeholder="+992 ... ё @username" style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit"></div>
   <div class="control-row"><div class="control-label">Андозаи матн</div><select class="value-select" id="captionSize"><option value="s">Хурд</option><option value="m">Миёна</option><option value="l" selected>Калон</option></select></div>
   <div class="control-row"><div class="control-label">Ҷойгиршавӣ</div><select class="value-select" id="captionPosition"><option value="auto">Автоматӣ</option><option value="center">Марказ</option><option value="top">Боло</option></select></div>
   <div class="control-row"><div><div class="control-label">Эмодзиҳо</div><div class="control-sub">Дар матн эмодзиҳои мувофиқ илова шаванд</div></div><button class="switch" data-setting="emojis"></button></div>
   <div class="control-row"><div><div class="control-label">Плашкаҳо ва карточкаҳо</div><div class="control-sub">Барои таъкид кардани фикрҳои муҳим</div></div><button class="switch on" data-setting="cards"></button></div>
   <div class="control-row"><div><div class="control-label">Сохтани хук (Hook)</div><div class="control-sub">Ҷумлаи ҷолиб дар оғози видео</div></div><button class="switch" data-setting="hook"></button></div>
-  <div class="brandly-preview" style="margin-top:14px"><div class="brandly-top"><span>GAPCUT AI</span><span>✦ PREVIEW</span></div><div class="brandly-hook">ҲАР ЯК <strong>ҲИКОЯ</strong></div><div class="brandly-caption"><b>ДИҚҚАТ</b> <span>мехоҳад</span></div><div class="brandly-bottom"><i></i><span>SUBTITLE PREVIEW</span></div></div>
 </section>
 
 <section class="card">
@@ -306,6 +324,7 @@ footer{color:#8e829f}
   </div>
 </section>
 
+<div class="style-toast" id="styleToast" role="status"></div>
 <footer>GAPCUT AI · Intelligent Video Editing</footer>
 
 </main>
@@ -324,6 +343,8 @@ const UI_TEXT={
   "то 100 MB":"то 100 MB",
   "＋ Интихоби видео":"＋ Интихоби видео",
   "Субтитрҳо":"Субтитрҳо",
+  "Услуби монтаж":"Услуби монтаж",
+  "Лағжонед ва услуби дилхоҳро пахш кунед":"Лағжонед ва услуби дилхоҳро пахш кунед",
   "Субтитрҳои автоматӣ":"Субтитрҳои худкор",
   "Тоҷикӣ ва русӣ аз рӯйи овоз":"Тоҷикӣ ва русӣ аз рӯйи овоз",
   "Шрифт":"Шрифт",
@@ -374,7 +395,7 @@ const UI_TEXT={
 const UI_RU={
   "Монтажи нав":"Новый монтаж","Видео бор кунед — GAPCUT AI онро барои нашр омода мекунад":"Загрузите видео — GAPCUT AI подготовит его к публикации",
   "Видео":"Видео","Барои дидани пешнамоиш видео интихоб кунед":"Выберите видео для предпросмотра","Интихоби видео":"Выбрать видео","то 100 MB":"до 100 MB",
-  "＋ Интихоби видео":"＋ Выбрать видео","Субтитрҳо":"Субтитры","Субтитрҳои худкор":"Автоматические субтитры",
+  "＋ Интихоби видео":"＋ Выбрать видео","Субтитрҳо":"Субтитры","Услуби монтаж":"Шаблоны монтажа","Лағжонед ва услуби дилхоҳро пахш кунед":"Листайте и нажмите на нужный стиль","Субтитрҳои худкор":"Автоматические субтитры",
   "Забони гуфтор":"Язык речи",
   "Барои видеои тоҷикӣ ҳаминро интихоб кунед":"Для видео на таджикском выберите этот вариант",
   "Тоҷикӣ":"Таджикский",
@@ -414,7 +435,7 @@ let transcriptLines=[];
 let settings={
   style:"neon", language:"tg", pauses:true, fillers:true,
   captions:true, images:true, format:"9:16", textSounds:true, font:"Montserrat", emojis:false, cards:true, hook:false, camera:true, introZoom:true, accent:"FF2A1F",
-  cutMode:"light", captionSize:"l", captionPosition:"center", captionAccent:"#FF2A1F"
+  cutMode:"light", captionSize:"l", captionPosition:"auto", captionAccent:"#FF2A1F"
 };
 $("transcriptLanguage").onchange=e=>settings.language=e.target.value;
 let busy=false;
@@ -472,18 +493,65 @@ document.querySelectorAll(".switch").forEach(b=>b.onclick=()=>{
   settings[b.dataset.setting]=b.classList.contains("on");
 });
 $("format").onchange=e=>settings.format=e.target.value;
-$("captionStyle").onchange=e=>{
-  settings.style=e.target.value;
-  const neon=settings.style==="neon";
-  $("contactRow").classList.toggle("hidden",!neon);
-  // Neon Glass is designed around red; the user can still pick another colour afterwards.
-  if(neon) document.querySelector('[data-color="FF2A1F"]').click();
-};
+function renderStyles(){
+  const strip=$("styleStrip"),left=strip.scrollLeft;
+  strip.textContent="";
+  GAPCUT_STYLES.forEach(item=>{
+    const card=document.createElement("button");
+    card.type="button";card.className="style-card";card.dataset.style=item.id;
+    const media=document.createElement("span");media.className="style-media";
+    const video=document.createElement("video");
+    video.muted=video.loop=video.playsInline=true;video.preload="none";
+    video.setAttribute("muted","");video.setAttribute("playsinline","");
+    video.poster="assets/styles/"+item.id+".webp";video.src="assets/styles/"+item.id+".mp4";
+    const tick=document.createElement("i");tick.className="style-tick";tick.textContent="✓";
+    media.append(video,tick);
+    if(item.isNew){const badge=document.createElement("em");badge.textContent=UI_LANG==="tg"?"Нав":"Новое";media.append(badge);}
+    const name=document.createElement("b");name.textContent=item.name[UI_LANG];
+    const about=document.createElement("small");about.textContent=item.about[UI_LANG];
+    card.append(media,name,about);
+    card.onclick=()=>chooseStyle(item.id,true);
+    strip.append(card);
+    if(styleObserver)styleObserver.observe(video);
+  });
+  strip.scrollLeft=left;
+  markStyle();
+}
+// Only the previews on screen play, so the phone does not decode all of them at once.
+const styleObserver="IntersectionObserver" in window?new IntersectionObserver(entries=>entries.forEach(entry=>{
+  if(entry.isIntersecting)entry.target.play().catch(()=>{});else entry.target.pause();
+}),{threshold:.5}):null;
+function markStyle(){
+  document.querySelectorAll(".style-card").forEach(card=>{
+    const on=card.dataset.style===settings.template;
+    card.classList.toggle("active",on);card.setAttribute("aria-pressed",on);
+  });
+}
+let toastTimer=0;
+function chooseStyle(id,notify){
+  const item=GAPCUT_STYLES.find(x=>x.id===id)||GAPCUT_STYLES[0];
+  settings.template=item.id;settings.style=item.style;
+  // A template brings its own colour; the user can still pick another one below.
+  document.querySelector(`[data-color="${item.accent}"]`)?.click();
+  settings.accent=item.accent;
+  $("contactRow").classList.toggle("hidden",item.style!=="neon");
+  markStyle();
+  try{localStorage.setItem("gapcut_style",item.id)}catch(e){}
+  if(!notify)return;
+  const toast=$("styleToast");
+  toast.textContent=UI_LANG==="tg"?`✓ Услуби «${item.name.tg}» интихоб шуд`:`✓ Шаблон «${item.name.ru}» применён`;
+  toast.classList.add("show");clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toast.classList.remove("show"),1600);
+}
 $("captionSize").onchange=e=>settings.captionSize=e.target.value;
 $("captionPosition").onchange=e=>settings.captionPosition=e.target.value;
 document.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-font]").forEach(x=>x.classList.toggle("active",x===b));settings.font=b.dataset.font;});
 document.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-color]").forEach(x=>x.classList.toggle("active",x===b));settings.accent=b.dataset.color;});
 $("cutMode").onchange=e=>settings.cutMode=e.target.value;
+renderStyles();
+let savedStyle="neon";try{savedStyle=localStorage.getItem("gapcut_style")||"neon"}catch(e){}
+chooseStyle(savedStyle,false);
+document.querySelectorAll(".lang-btn").forEach(b=>b.addEventListener("click",renderStyles));
 
 $("start").onclick=async()=>{
   if(busy)return;
