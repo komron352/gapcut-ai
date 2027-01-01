@@ -103,7 +103,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.2.0"
+VERSION = "3.2.1"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -144,6 +144,8 @@ GROQ_MAX_AUDIO_SIZE = 24 * 1024 * 1024
 
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "86400"))
 MAX_STORED_JOBS = int(os.getenv("MAX_STORED_JOBS", "10"))
+# One video is edited at a time; further ones of the same person wait in the queue.
+MAX_USER_JOBS = max(1, int(os.getenv("MAX_USER_JOBS", "3")))
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()
 CUSTOM_FONTS_DIR = "/usr/local/share/fonts/gapcut"
 FONT_CANDIDATES = [
@@ -4913,6 +4915,8 @@ async def run_transcribe_job(job):
         # send a second /render request. All selected settings were saved
         # when the user pressed "Начать монтаж".
         if job.get("auto_render"):
+            # Still active while it waits for its turn, so nothing removes it meanwhile.
+            touch(job, status="rendering", stage="В очереди", progress=0)
             render_options = dict(job.get("render_options") or {})
             if render_options.get("broll", "auto") != "off":
                 render_options["cards"] = list(job.get("cards") or [])
@@ -5733,12 +5737,13 @@ async def create_job(
 
     purge_expired_jobs()
 
-    for existing in JOBS.values():
-        if existing["user_id"] == user["id"] and existing["status"] in ACTIVE_STATES:
-            raise HTTPException(
-                status_code=429,
-                detail="У вас уже есть задача в обработке. Дождитесь её завершения.",
-            )
+    def active():
+        return [job for job in JOBS.values() if job["user_id"] == user["id"] and job["status"] in ACTIVE_STATES]
+
+    too_many = HTTPException(status_code=429, detail=(
+        f"В очереди уже {MAX_USER_JOBS} ваших видео. Они придут в чат. / "
+        f"Дар навбат аллакай {MAX_USER_JOBS} видеои шумо ҳаст. Онҳо ба чат меоянд."
+    ))
 
     while len(JOBS) >= MAX_STORED_JOBS:
         completed = [job for job in JOBS.values() if job["status"] not in ACTIVE_STATES]
@@ -5780,6 +5785,15 @@ async def create_job(
         for item in files:
             await item.close()
 
+    # The same upload again (the connection broke, or a second tap): follow the first one.
+    request_key = (tuple(path.stat().st_size for path in paths), language, glossary, render_settings)
+    same = next((job for job in active() if job.get("request_key") == request_key), None)
+    if same or len(active()) >= MAX_USER_JOBS:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        if same:
+            return public_job(same)
+        raise too_many
+
     job_id = uuid.uuid4().hex
     try:
         charge(job_id, user["id"], tokens.VIDEO_COST)
@@ -5789,6 +5803,7 @@ async def create_job(
     job = {
         "id": job_id,
         "user_id": user["id"],
+        "request_key": request_key,
         "filename": Path(files[0].filename or "video").name[:100]
         + (f" +{len(files) - 1}" if len(files) > 1 else ""),
         "dir": work_dir,
