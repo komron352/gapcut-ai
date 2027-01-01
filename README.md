@@ -74,6 +74,8 @@ LLM, simple rules remove repeated lines. The result is at most 60 seconds.
 ## Speech recognition
 
 - `ELEVENLABS_API_KEY` (optional, paid): ElevenLabs Scribe is used first, Groq Whisper is the fallback.
+- Tajik speech is heard by a model on the server itself (`tajik_asr.py`, `assets/tajik_asr`, CC BY 4.0, see its NOTICE). It needs about 260 MB of free memory
+  and runs as a separate process; when it cannot run, Whisper alone is used. Whisper also helps with names. `TAJIK_LOCAL=0` turns it off; `/health` shows `speech_tajik`.
 - `GROQ_API_KEY`: Whisper. Tajik is recognised twice and the better result is used.
 - When no `LLM_*` variable is set, the Groq key also provides the LLM (`GROQ_CHAT_MODEL`, default
   `openai/gpt-oss-120b`).

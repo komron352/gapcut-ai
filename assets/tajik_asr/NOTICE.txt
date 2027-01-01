@@ -1,0 +1,5 @@
+Tajik Parakeet TDT 110M v1.1 by Peacockery
+https://huggingface.co/Peacockery/tajik-parakeet-tdt-110m-v1.1
+Fine-tuned from NVIDIA / Suno Parakeet TDT-CTC 110M, https://huggingface.co/nvidia/parakeet-tdt_ctc-110m
+License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: exported to ONNX (TDT decoder only), quantized to int8, encoder weights split into several files.

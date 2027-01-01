@@ -36,6 +36,9 @@ import io
 import hmac
 import html
 import random
+import gc
+import importlib.util
+import sys
 import json
 import logging
 import os
@@ -105,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.4.0"
+VERSION = "3.5.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -884,6 +887,9 @@ async def extract_audio(video_path, audio_path, work_dir):
             "-t", str(MAX_TAKES_DURATION),
             "-c:a", "libmp3lame",
             str(audio_path),
+            # The Tajik model on this server gets the sound without compression.
+            *(["-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-t", str(MAX_TAKES_DURATION),
+               "-c:a", "pcm_s16le", str(Path(audio_path).with_suffix(".wav"))] if TAJIK_LOCAL else []),
         ],
         timeout=180,
         cwd=work_dir,
@@ -1421,8 +1427,9 @@ async def llm_fixes(words, language, glossary, second=""):
 
 
 REWRITE_PROMPT = """You repair speech recognition of spoken Tajik (often mixed with Russian words).
-The recogniser does not know Tajik well: it splits one word into pieces, glues words together and writes
-Russian-looking nonsense by sound. You get numbered tokens, and sometimes other hearings of the same speech.
+Recognisers split one word into pieces, glue words together and write nonsense by sound. You get numbered tokens and
+sometimes other hearings of the same speech. The other hearings are usually worse in Tajik, but better in names,
+brands, numbers and Russian or English words: take those from them when the sound fits.
 Read everything ALOUD in your mind, find the real Tajik sentence that sounds like this, and write it in standard
 Tajik Cyrillic orthography with ғ ӣ қ ӯ ҳ ҷ, correct word borders, endings (-ро, -и, -ҳо, -ам, -ед, -анд) and punctuation.
 Return JSON {"lines":[{"from":first token,"to":last token,"text":"repaired words"}]}.
@@ -1495,7 +1502,7 @@ async def rewrite_transcript(words, glossary, others=()):
     listing = " ".join(f"{i}:{w['word']}" for i, w in enumerate(words))
     for text in others:
         if text:
-            listing += "\n\nAnother hearing: " + text[:3000]
+            listing += "\n\nAnother hearing: " + text[:9000]
     async with httpx.AsyncClient(timeout=60.0) as client:
         raw = await llm_json(client, REWRITE_PROMPT % (", ".join(glossary or []) or "none given"), listing)
     lines = raw.get("lines") if isinstance(raw, dict) else None
@@ -1583,6 +1590,73 @@ async def elevenlabs_transcribe(client, audio_path, language, glossary):
     return None
 
 
+TAJIK_MODEL = Path(__file__).resolve().parent / "assets" / "tajik_asr"
+TAJIK_MODEL_MB = 260  # memory the recogniser may need
+TAJIK_LOCAL = (
+    os.getenv("TAJIK_LOCAL", "1").strip() != "0" and (TAJIK_MODEL / "encoder.int8.onnx").is_file()
+    and importlib.util.find_spec("onnxruntime") is not None and np is not None
+)
+
+
+def free_memory_mb():
+    """Memory left in the container, or None when it has no limit."""
+    try:
+        root = Path("/sys/fs/cgroup")
+        if (root / "memory.max").is_file():
+            limit, used, stat = root / "memory.max", root / "memory.current", root / "memory.stat"
+        else:
+            root = root / "memory"
+            limit, used, stat = root / "memory.limit_in_bytes", root / "memory.usage_in_bytes", root / "memory.stat"
+        total = limit.read_text().strip()
+        if total == "max" or int(total) > 1 << 45:
+            return None
+        cache = re.search(r"^(?:total_)?inactive_file (\d+)", stat.read_text(), re.M)
+        return (int(total) - int(used.read_text()) + (int(cache.group(1)) if cache else 0)) >> 20
+    except (OSError, ValueError):
+        return None
+
+
+async def local_tajik(audio_path, work_dir):
+    """(words, other hearings) from the Tajik model on this server; empty when it cannot run now."""
+    wav, process = Path(audio_path).resolve().with_suffix(".wav"), None
+    if not TAJIK_LOCAL or not wav.is_file():
+        return [], []
+    gc.collect()
+    free = free_memory_mb()
+    if free is not None and free < TAJIK_MODEL_MB:
+        logger.warning("Tajik model skipped: only %s MB of memory left", free)
+        return [], []
+    try:
+        started = time.monotonic()
+        process = await asyncio.create_subprocess_exec(
+            sys.executable, str(Path(__file__).resolve().parent / "tajik_asr.py"), str(TAJIK_MODEL), str(wav),
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            env={"PATH": os.environ.get("PATH", ""), "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"},
+        )
+        output, _ = await asyncio.wait_for(process.communicate(), timeout=300)
+        if process.returncode:
+            raise RuntimeError(f"exit code {process.returncode}")
+        answer = json.loads(output)
+        words, others = answer["words"], answer["others"]
+        logger.info("Tajik model: %s words in %.1f s, memory before %s MB", len(words), time.monotonic() - started, free)
+    except Exception:
+        logger.warning("Tajik model failed, using Whisper only", exc_info=True)
+        return [], []
+    finally:
+        if process is not None and process.returncode is None:
+            process.kill()
+            await process.wait()
+        wav.unlink(missing_ok=True)
+    # The model writes no punctuation: a clear pause ends a sentence.
+    for index, item in enumerate(words):
+        item["lang"] = "tg"
+        if index == 0 or item["start"] - words[index - 1]["end"] >= 0.7:
+            item["word"] = item["word"][:1].upper() + item["word"][1:]
+            if index:
+                words[index - 1]["word"] += "."
+    return words, others
+
+
 async def transcribe_video(audio_path, work_dir, language, audio_duration, report,
                            model=None, glossary=None):
     """Return (words, detected_ranges)."""
@@ -1613,17 +1687,24 @@ async def transcribe_video(audio_path, work_dir, language, audio_duration, repor
             if language == "tg":
                 # Two hearings: told that it is Tajik, and free. The better one is used, the
                 # other one helps the proofreader where they differ.
-                results = await asyncio.gather(
+                local, *results = await asyncio.gather(
+                    local_tajik(audio_path, work_dir),
                     groq_transcribe(client, audio_path, "tg", prompt, model),
                     groq_transcribe(client, audio_path, "", prompt, model),
                     return_exceptions=True,
                 )
+                local, others = local if isinstance(local, tuple) else ([], [])
                 good = [parse_groq_result(r, 0.0, prompt) for r in results if isinstance(r, dict)]
-                if not good:
+                if not good and not local:
                     raise results[0]
                 good.sort(key=script_score, reverse=True)
-                parsed = good[0]
-                second = good[1]["text"] if len(good) > 1 and good[1]["text"] != parsed["text"] else ""
+                if local and len(local) >= 0.4 * max([len(g["words"]) for g in good], default=0):
+                    # The model made for Tajik hears it far better; Whisper helps with names.
+                    parsed, rest = {"words": local}, [{"text": t} for t in others] + good
+                else:
+                    parsed, rest = good[0], good[1:]
+                second = "\n\nAnother hearing: ".join(dict.fromkeys(
+                    g["text"] for g in rest if g["text"] and g["text"] != parsed.get("text")))
             else:
                 result = await groq_transcribe(client, audio_path, language, prompt, model)
                 parsed = parse_groq_result(result, 0.0, prompt)
@@ -1686,6 +1767,15 @@ async def transcribe_video(audio_path, work_dir, language, audio_duration, repor
                     item["lang"] = lang
                 words.extend(chosen["words"])
                 detected.append({"start": start, "end": end, "lang": lang})
+            spans = [(d["start"], d["end"]) for d in detected if d["lang"] == "tg"]
+            local, _ = await local_tajik(audio_path, work_dir) if spans else ([], [])
+            for a, b in spans if local else []:
+                inside = [w for w in local if a <= (w["start"] + w["end"]) / 2 < b]
+                heard = [w for w in words if a <= w["start"] < b and w["lang"] == "tg"]
+                if inside and len(inside) >= 0.4 * len(heard):
+                    second += " " + " ".join(w["word"] for w in heard)
+                    words = [w for w in words if not any(w is h for h in heard)] + inside
+            words.sort(key=lambda w: w["start"])
 
     words = normalize_words(clean_script(words))
     if not words:
@@ -5738,6 +5828,7 @@ async def health():
             "wallet": WALLET.ready,
             "covers": bool(covers and CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN),
             "speech": bool(GROQ_API_KEY), "speech_elevenlabs": bool(ELEVENLABS_API_KEY),
+            "speech_tajik": TAJIK_LOCAL,
             "ai_editor": bool(LLM_API_KEY and LLM_CHAT_URL), "images": bool(PIXABAY_API_KEY),
         },
     }
