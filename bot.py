@@ -33,6 +33,7 @@ import wave
 import hashlib
 import io
 import hmac
+import html
 import random
 import json
 import logging
@@ -50,6 +51,7 @@ from urllib.parse import parse_qsl, quote, urlparse
 
 import httpx
 import assemble
+import wallet as tokens
 from multi_agent import run_multi_agent_pipeline
 import uvicorn
 from dotenv import load_dotenv
@@ -57,7 +59,7 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
     Update,
     BotCommand,
@@ -68,11 +70,13 @@ from aiogram.types import (
     CallbackQuery,
     WebAppInfo,
     FSInputFile,
+    BufferedInputFile,
+    LabeledPrice,
+    PreCheckoutQuery,
 )
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
-from starlette.background import BackgroundTask
 
 try:
     import numpy as np
@@ -85,10 +89,11 @@ except ImportError:
 
 
 try:
+    import covers
     import neon_style
     import studio_style
 except ImportError:  # the styles with motion graphics need numpy and Pillow
-    neon_style = studio_style = None
+    covers = neon_style = studio_style = None
 
 
 # =========================================================
@@ -360,11 +365,31 @@ async def renderster_learn_style(input_path, style_name="OSONI МОНТАЖ Refe
 # TELEGRAM BOT
 # =========================================================
 
+def page_button(text, page=""):
+    return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=MINI_APP_URL.rstrip("/") + "/" + page))
+
+
 def main_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎬 Начать монтаж", web_app=WebAppInfo(url=MINI_APP_URL))],
+        [page_button("🎬 Начать монтаж")],
+        [page_button("🖼 Обложка", "cover.html"), page_button("💎 Токены", "tokens.html")],
         [InlineKeyboardButton(text="💬 Поддержка", url=SUPPORT_URL)],
     ])
+
+
+WALLET = tokens.Wallet(lambda: bot, OWNER_TELEGRAM_ID)
+
+
+async def notify(user_id, text, **extra):
+    """A message that may fail: the user can have blocked the bot."""
+    try:
+        await bot.send_message(int(user_id), text, **extra)
+    except Exception:
+        logger.warning("Could not notify user", exc_info=True)
+
+
+async def invite_link(user_id):
+    return f"https://t.me/{(await bot.me()).username}?start=r{user_id}"
 
 
 async def setup_bot_menu():
@@ -375,6 +400,7 @@ async def setup_bot_menu():
         )
         await bot.set_my_commands([
             BotCommand(command="start", description="Начать монтаж"),
+            BotCommand(command="tokens", description="Токены и приглашения"),
             BotCommand(command="help", description="Как это работает"),
         ])
     except Exception:
@@ -382,7 +408,11 @@ async def setup_bot_menu():
 
 
 @dp.message(CommandStart())
-async def start_handler(message: Message):
+async def start_handler(message: Message, command: CommandObject):
+    inviter = re.fullmatch(r"r(\d{1,20})", command.args or "")
+    await WALLET.wait()
+    if inviter:
+        WALLET.invited(message.from_user.id, inviter.group(1))
     await message.answer(
         f"🎬 <b>{BRAND}</b>\n\n"
         "Загрузите один или несколько кадров — ИИ соберёт готовый ролик: "
@@ -406,6 +436,108 @@ async def help_handler(message: Message):
     )
 
 
+@dp.message(Command("tokens"))
+async def tokens_handler(message: Message):
+    user_id = message.from_user.id
+    if not await WALLET.wait():
+        await message.answer("Баланс сейчас недоступен. Попробуйте через минуту.")
+        return
+    balance = "без ограничений" if str(user_id) == OWNER_TELEGRAM_ID else WALLET.user(user_id)["t"]
+    await message.answer(
+        f"💎 <b>Токены: {balance}</b>\n\n"
+        f"Монтаж — {tokens.VIDEO_COST}, обложка — {tokens.COVER_COST}.\n"
+        f"За каждого друга: +{tokens.INVITE_TOKENS}, когда он сделает первую работу.\n\n"
+        f"Ваша ссылка:\n{await invite_link(user_id)}",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[page_button("Купить токены", "tokens.html")]]),
+    )
+
+
+@dp.message(Command("paysupport"))
+async def paysupport_handler(message: Message):
+    await message.answer(
+        "Вопрос по оплате? Напишите в поддержку и укажите ваш ID: "
+        f"<code>{message.from_user.id}</code>",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="💬 Поддержка", url=SUPPORT_URL)]]),
+    )
+
+
+@dp.message(Command("terms"))
+async def terms_handler(message: Message):
+    await message.answer(
+        "<b>Условия</b>\n\n"
+        f"Токены тратятся на монтаж ({tokens.VIDEO_COST}) и обложки ({tokens.COVER_COST}). "
+        "Если работа не получилась из-за ошибки, токены возвращаются. "
+        "Готовые ролики хранятся в приложении 2 дня, потом удаляются.\n"
+        "Вопросы по оплате: /paysupport"
+    )
+
+
+@dp.pre_checkout_query()
+async def pre_checkout_handler(query: PreCheckoutQuery):
+    ok = query.currency == "XTR" and bool(tokens.read_payload(query.invoice_payload, query.total_amount))
+    await query.answer(ok=ok, error_message=None if ok else "Счёт устарел. Откройте покупку ещё раз.")
+
+
+@dp.message(F.successful_payment)
+async def payment_handler(message: Message):
+    payment = message.successful_payment
+    charge_id = payment.telegram_payment_charge_id
+    bought = None
+    if await WALLET.wait():
+        bought = WALLET.credit(charge_id, payment.invoice_payload, payment.total_amount)
+    # Otherwise the regular check of Telegram's payment list adds the tokens.
+    await message.answer(
+        f"✅ Добавлено токенов: {bought[1]}. Спасибо!" if bought
+        else "✅ Оплата получена. Токены появятся через несколько минут.",
+        reply_markup=main_keyboard(),
+    )
+    await notify(
+        OWNER_TELEGRAM_ID,
+        f"💰 Фурӯш: {payment.total_amount} ⭐ — харидор <code>{message.from_user.id}</code>\n"
+        f"Баргардонидани пул: <code>/refund {charge_id}</code>",
+    )
+
+
+@dp.message(Command("give"))
+async def give_handler(message: Message, command: CommandObject):
+    """Owner only: /give <user id> <tokens>, for people who paid in another way."""
+    if str(message.from_user.id) != OWNER_TELEGRAM_ID:
+        return
+    parts = re.fullmatch(r"(\d{3,20})\s+(-?\d{1,5})", command.args or "")
+    if not parts:
+        await message.answer("Ин тавр нависед: <code>/give ID шумора</code>\nМисол: /give 123456789 30")
+        return
+    if not await WALLET.wait():
+        await message.answer("Маҳфузгоҳи токенҳо ҳоло кушода нашуд. Баъдтар кӯшиш кунед.")
+        return
+    user_id, amount = parts.group(1), int(parts.group(2))
+    balance = WALLET.add(user_id, amount)
+    await message.answer(f"✅ Тайёр. Дар ҳисоби {user_id}: {balance} токен.")
+    if amount > 0:
+        await notify(user_id, f"💎 Вам добавлено токенов: {amount}", reply_markup=main_keyboard())
+
+
+@dp.message(Command("refund"))
+async def refund_handler(message: Message, command: CommandObject):
+    """Owner only: /refund <payment id> returns the Stars and takes the tokens back."""
+    if str(message.from_user.id) != OWNER_TELEGRAM_ID:
+        return
+    charge_id = (command.args or "").strip()
+    entry = WALLET.charges.get(charge_id) if await WALLET.wait() else None
+    if not entry:
+        await message.answer("Чунин харид ёфт нашуд.")
+        return
+    try:
+        await bot.refund_star_payment(user_id=int(entry[0]), telegram_payment_charge_id=charge_id)
+    except Exception as error:
+        logger.exception("Refund failed")
+        await message.answer(f"Баргардонида нашуд: {html.escape(str(error)[:200])}")
+        return
+    WALLET.take_back(charge_id)
+    await message.answer(f"✅ {entry[2]} ⭐ баргардонида шуд.")
+
+
 @dp.message(F.video | F.document)
 async def video_handler(message: Message):
     await message.answer(
@@ -418,10 +550,8 @@ async def video_handler(message: Message):
 async def balance_tariffs_handler(callback: CallbackQuery):
     await callback.answer()
     await callback.message.answer(
-        "💳 <b>Баланс ва тарифҳо</b>\n\n"
-        "Системаи пардохт ва ҳисобкунии токенҳо ҳоло пайваст нашудааст.\n"
-        "Барои маълумот дар бораи дастрасӣ ва нархҳо ба дастгирӣ нависед.",
-        reply_markup=main_keyboard(),
+        "💎 Токены можно купить или получить за друзей.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[page_button("💎 Токены", "tokens.html")]]),
     )
 
 
@@ -4621,7 +4751,7 @@ def purge_expired_jobs():
     for job_id, job in list(JOBS.items()):
         if job["status"] in ACTIVE_STATES:
             continue
-        if now - job["updated"] > JOB_TTL_SECONDS:
+        if now - (job.get("done_at") or job["updated"] + JOB_TTL_SECONDS - tokens.KEEP_SECONDS) > tokens.KEEP_SECONDS:
             remove_job(job_id)
 
 
@@ -4642,6 +4772,7 @@ def public_job(job):
         "duration": round(job["duration"], 2),
         "error": job["error"],
         "assembled": job.get("assembled"),
+        "expires": int(job["done_at"] + tokens.KEEP_SECONDS) if job.get("done_at") else None,
     }
     if job["status"] in ("transcribed", "rendering", "done") or job["lines"]:
         data["lines"] = job["lines"]
@@ -4672,6 +4803,28 @@ def get_job(job_id, user):
     return job
 
 
+def charge(job_id, user_id, cost):
+    """Take the tokens for a job or explain what to do."""
+    if not WALLET.reserve(job_id, user_id, cost):
+        raise HTTPException(status_code=402, detail=(
+            f"Токены закончились: нужно {cost}. Купите токены или пригласите друга. / "
+            f"Токен намерасад: {cost} лозим аст. Токен харед ё дӯстро даъват кунед."
+        ))
+
+
+def charge_again(job):
+    """A failed job gave its tokens back; another attempt costs them again."""
+    if not job.get("paid") and job["id"] not in WALLET.pending:
+        charge(job["id"], job["user_id"], tokens.VIDEO_COST)
+
+
+def work_done(job_id, user_id):
+    inviter = WALLET.finish(job_id, user_id)
+    if inviter:
+        spawn(notify(inviter, f"🎁 Ваш друг сделал первую работу: +{tokens.INVITE_TOKENS} токена!",
+                     reply_markup=main_keyboard()))
+
+
 def spawn(coroutine):
     task = asyncio.create_task(coroutine)
     JOB_TASKS.add(task)
@@ -4679,6 +4832,7 @@ def spawn(coroutine):
 
 
 def fail_job(job, error):
+    WALLET.refund(job["id"])
     if isinstance(error, UserError):
         touch(job, status="error", stage="Ошибка", error=error.message)
     else:
@@ -4779,6 +4933,7 @@ async def deliver_to_chat(job):
     job["delivery"], job["delivery_error"] = "sending", ""
     path = Path(job["output"])
     caption = "✅ Видеои шумо тайёр аст! / Ваш ролик готов!"
+    sent = None
     error_text = "Telegram файлро қабул накард. Боз кӯшиш кунед."
     for attempt in range(3):
         try:
@@ -4796,7 +4951,7 @@ async def deliver_to_chat(job):
             elif attempt < 2:
                 info, duration = await get_video_info(path)
                 _, _, width, height = probe_summary(info)
-                await bot.send_video(
+                sent = await bot.send_video(
                     chat_id=chat_id,
                     video=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
                     caption=caption, duration=int(duration), width=width, height=height,
@@ -4805,12 +4960,16 @@ async def deliver_to_chat(job):
                     request_timeout=300,
                 )
             else:
-                await bot.send_document(
+                sent = await bot.send_document(
                     chat_id=chat_id,
                     document=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
                     caption=caption, request_timeout=300,
                 )
             job["delivery"] = "sent"
+            media = getattr(sent, "video", None) or getattr(sent, "document", None)
+            if media:  # Telegram keeps the file, so the list survives a restart of the server
+                WALLET.keep_video(job["id"], job["user_id"], job.get("filename", "Видео"),
+                                  media.file_id, path.stat().st_size, job.get("done_at") or time.time())
             logger.info("Job %s delivered to chat", job["id"])
             return
         except TelegramForbiddenError:
@@ -4884,7 +5043,10 @@ async def run_render_job(job, style, video_format, lines, options):
                 status="done",
                 stage="Видео готово",
                 progress=100,
+                paid=True,
+                done_at=time.time(),
             )
+            work_done(job["id"], job["user_id"])
             # Outside the lock: a slow Telegram upload must not block the next job.
             spawn(deliver_to_chat(job))
     except Exception as error:
@@ -4927,16 +5089,19 @@ async def lifespan(app_instance):
         polling_task = asyncio.create_task(run_polling_forever())
 
     await setup_bot_menu()
+    wallet_task = asyncio.create_task(WALLET.run())
     cleanup_task = asyncio.create_task(cleanup_loop())
     logger.info("OSONI МОНТАЖ %s starting on port %s", VERSION, PORT)
     try:
         yield
     finally:
-        tasks = [cleanup_task] + ([polling_task] if polling_task else [])
+        tasks = [cleanup_task, wallet_task] + ([polling_task] if polling_task else [])
         for task in tasks:
             task.cancel()
             with suppress(asyncio.CancelledError, Exception):
                 await task
+        with suppress(Exception):
+            await asyncio.wait_for(WALLET.save(), 15)
         with suppress(Exception):
             await bot.session.close()
         shutil.rmtree(BASE_DIR, ignore_errors=True)
@@ -5033,266 +5198,92 @@ CLOUDFLARE_FLUX_MODEL = os.getenv(
 ).strip()
 
 
-def _cover_font(size):
-    """Load a bold font with Cyrillic/Tajik glyph coverage."""
-    candidates = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
-    ]
-    for font_path in candidates:
-        if os.path.isfile(font_path):
-            try:
-                return ImageFont.truetype(font_path, size=size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
-
-
-def _cover_wrap_title(draw, title, font, max_width):
-    words = title.split()
-    lines, current = [], ""
-    for word in words:
-        candidate = f"{current} {word}".strip()
-        if current and draw.textbbox((0, 0), candidate, font=font, stroke_width=1)[2] > max_width:
-            lines.append(current)
-            current = word
-        else:
-            current = candidate
-    if current:
-        lines.append(current)
-    return lines
-
-
-def _compose_cover_image(image_bytes, title):
-    """Compose only the user's exact headline as bold, floating 3D YouTube-style typography."""
-    if Image is None or ImageDraw is None or ImageFont is None:
-        raise HTTPException(status_code=503, detail="Коркарди акс дар сервер дастрас нест.")
+async def cover_picture(title, brief, photos, fmt):
+    """Scene made by FLUX around the user's photos; None when the service cannot do it now."""
+    if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
+        return None
+    width, height = ("768", "1365") if fmt == "9:16" else ("1365", "768")
     try:
-        from PIL import ImageFilter
-
-        image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-        target_ratio = 9 / 16
-        ratio = image.width / image.height
-        if ratio > target_ratio:
-            crop_width = int(image.height * target_ratio)
-            left = (image.width - crop_width) // 2
-            image = image.crop((left, 0, left + crop_width, image.height))
-        elif ratio < target_ratio:
-            crop_height = int(image.width / target_ratio)
-            top = max(0, (image.height - crop_height) // 2)
-            image = image.crop((0, top, image.width, top + crop_height))
-        resampling = getattr(Image, "Resampling", Image).LANCZOS
-        image = image.resize((1080, 1920), resampling).convert("RGBA")
-
-        title = " ".join(str(title).split())[:90]
-        overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        draw = ImageDraw.Draw(overlay)
-
-        # Heavy condensed type creates a recognizable YouTube-thumbnail headline.
-        margin = 54
-        max_width = image.width - margin * 2
-        font_size = 190
-        lines = []
-        while font_size >= 70:
-            font = _cover_font(font_size)
-            lines = _cover_wrap_title(draw, title, font, max_width - 30)
-            boxes = [draw.textbbox((0, 0), line, font=font, stroke_width=2) for line in lines]
-            heights = [box[3] - box[1] for box in boxes]
-            if len(lines) <= 3 and sum(heights) + (len(lines) - 1) * 12 <= 470:
-                break
-            font_size -= 6
-
-        font = _cover_font(font_size)
-        boxes = [draw.textbbox((0, 0), line, font=font, stroke_width=3) for line in lines]
-        line_heights = [box[3] - box[1] for box in boxes]
-        gap = max(8, int(font_size * 0.08))
-        total_height = sum(line_heights) + gap * max(0, len(lines) - 1)
-
-        # Keep the title in the lower-middle safe zone, without any box or card.
-        block_top = max(1050, min(1370, 1300 - total_height // 2))
-        positions = []
-        y = block_top
-        for line, bbox, line_height in zip(lines, boxes, line_heights):
-            width = bbox[2] - bbox[0]
-            x = (image.width - width) // 2 - bbox[0]
-            positions.append((line, x, y, line_height))
-            y += line_height + gap
-
-        # Soft natural shadow behind the lettering only (not a rectangular background).
-        shadow = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        shadow_draw = ImageDraw.Draw(shadow)
-        for line, x, y, _ in positions:
-            shadow_draw.text((x + 12, y + 24), line, font=font, fill=(0, 0, 0, 235),
-                             stroke_width=20, stroke_fill=(0, 0, 0, 220))
-        shadow = shadow.filter(ImageFilter.GaussianBlur(18))
-        overlay.alpha_composite(shadow)
-        draw = ImageDraw.Draw(overlay)
-
-        for line, x, y, line_height in positions:
-            # Deep 3D extrusion with a warm orange-gold side wall.
-            for depth in range(30, 0, -1):
-                shade = int(105 - depth * 1.8)
-                draw.text(
-                    (x + depth, y + depth), line, font=font,
-                    fill=(max(42, shade), max(12, int(shade * 0.34)), 8, 255),
-                    stroke_width=13, stroke_fill=(18, 8, 18, 255)
-                )
-
-            # Thick black outline and a narrow white highlight edge.
-            draw.text((x, y), line, font=font, fill=(255, 255, 255, 255),
-                      stroke_width=15, stroke_fill=(10, 8, 20, 255))
-
-            # Metallic yellow-to-white face gradient clipped to the exact glyph shapes.
-            mask = Image.new("L", image.size, 0)
-            mask_draw = ImageDraw.Draw(mask)
-            mask_draw.text((x, y), line, font=font, fill=255)
-            gradient = Image.new("RGBA", image.size, (0, 0, 0, 0))
-            gd = ImageDraw.Draw(gradient)
-            top = max(0, int(y))
-            bottom = min(image.height, int(y + line_height))
-            for gy in range(top, bottom):
-                t = (gy - top) / max(1, bottom - top)
-                if t < 0.42:
-                    u = t / 0.42
-                    color = tuple(int(255 * (1-u) + 255 * u) for _ in range(3))
-                else:
-                    u = (t - 0.42) / 0.58
-                    color = (
-                        255,
-                        int(255 * (1-u) + 178 * u),
-                        int(245 * (1-u) + 28 * u),
-                    )
-                gd.line((0, gy, image.width, gy), fill=(*color, 255))
-            clipped = Image.composite(gradient, Image.new("RGBA", image.size, (0, 0, 0, 0)), mask)
-            overlay.alpha_composite(clipped)
-
-            # Small glossy highlight along the top edge of the letters.
-            highlight = Image.new("RGBA", image.size, (0, 0, 0, 0))
-            hd = ImageDraw.Draw(highlight)
-            hd.text((x - 1, y - 2), line, font=font, fill=(255, 255, 255, 40))
-            overlay.alpha_composite(highlight)
-
-        final_image = Image.alpha_composite(image, overlay).convert("RGB")
-        output = io.BytesIO()
-        final_image.save(output, format="JPEG", quality=95, optimize=True)
-        return output.getvalue()
-    except HTTPException:
-        raise
+        async with httpx.AsyncClient(timeout=httpx.Timeout(150.0, connect=25.0)) as client:
+            response = await client.post(
+                "https://api.cloudflare.com/client/v4/accounts/"
+                f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/{CLOUDFLARE_FLUX_MODEL}",
+                headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"},
+                data={
+                    "prompt": covers.picture_prompt(title, brief, len(photos), fmt),
+                    "width": width, "height": height, "guidance": "4",
+                },
+                files={f"input_image_{i}": (f"photo{i}.jpg", data, "image/jpeg") for i, data in enumerate(photos)},
+            )
+        if response.status_code != 200:
+            logger.error("Cloudflare FLUX failed: %s %s", response.status_code, response.text[:500])
+            return None
+        encoded = (response.json().get("result") or {}).get("image") or ""
+        picture = base64.b64decode(encoded.split(",", 1)[-1])
+        Image.open(io.BytesIO(picture)).verify()
+        return picture
     except Exception:
-        logger.exception("Could not compose FLUX cover")
-        raise HTTPException(status_code=502, detail="Обложка коркард нашуд.")
+        logger.exception("Cloudflare FLUX failed")
+        return None
 
-@app.post("/api/covers/flux")
-async def generate_flux_cover(
-    image: UploadFile = File(...),
+
+@app.post("/api/covers/create")
+async def create_ai_cover(
+    image: list[UploadFile] = File(...),
     title: str = Form(...),
-    init_data: str = Form(""),
+    fmt: str = Form("9:16"),
     x_init_data: str = Header(default=""),
 ):
-    user = require_user(init_data, x_init_data)
-    if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
-        raise HTTPException(
-            status_code=503,
-            detail="Cloudflare AI ҳоло пайваст нашудааст. CLOUDFLARE_ACCOUNT_ID ва CLOUDFLARE_API_TOKEN-ро дар Render илова кунед."
-        )
+    """Cover from the user's photos and headline. The AI works out the scene from the headline."""
+    user = require_user(x_init_data)
+    if covers is None:
+        raise HTTPException(status_code=503, detail="Обложки сейчас недоступны.")
     title = " ".join(str(title).split())[:90]
     if len(title) < 2:
-        raise HTTPException(status_code=400, detail="Матни обложкаро нависед.")
-    content_type = (image.content_type or "").lower()
-    if content_type not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
-        raise HTTPException(status_code=400, detail="Формати акс бояд JPG, PNG ё WebP бошад.")
-    image_bytes = await image.read()
-    if not image_bytes or len(image_bytes) > 15 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Акс бояд аз 15 MB зиёд набошад.")
-    if Image is None:
-        raise HTTPException(status_code=503, detail="Коркарди акс дар сервер дастрас нест.")
-
-    # FLUX.2 Klein reference images must be no larger than 512x512.
+        raise HTTPException(status_code=400, detail="Напишите текст обложки. / Матни обложкаро нависед.")
+    if fmt not in covers.SIZES or len(image) > 3:
+        raise HTTPException(status_code=400, detail="Можно выбрать до 3 фото. / То 3 акс мумкин аст.")
+    photos = []
+    for item in image:
+        data = await item.read(15 * 1024 * 1024 + 1)
+        if len(data) > 15 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Фото больше 15 МБ. / Акс аз 15 МБ калон аст.")
+        photos.append(data)
     try:
-        reference = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-        reference.thumbnail((512, 512), getattr(Image, "Resampling", Image).LANCZOS)
-        reference_buffer = io.BytesIO()
-        reference.save(reference_buffer, format="JPEG", quality=90, optimize=True)
-        reference_bytes = reference_buffer.getvalue()
+        small = [await asyncio.to_thread(covers.reference, data) for data in photos]
     except Exception:
-        raise HTTPException(status_code=400, detail="Акси воридшуда хонда нашуд.")
+        raise HTTPException(status_code=400, detail="Фото не открывается. Выберите JPG или PNG. / Акс кушода нашуд.")
 
-    prompt = (
-        "Create a premium, photorealistic, professionally art-directed vertical 9:16 Instagram Reels cover. "
-        "The final composition must be portrait 9:16, designed for 1080x1920 output. "
-        "This is an image-to-image enhancement of the uploaded photo, NOT a new character design. "
-        "The person in input_image_0 is the main subject and must remain the SAME person: preserve their exact "
-        "face, eyes, nose, mouth, jawline, facial hair, hairstyle, hair length, hair color, skin tone, age, "
-        "body proportions, gender presentation and original clothing. Never change identity or add wigs, bangs, "
-        "hats, makeup or accessories. Keep the face natural, crisp, detailed and in sharp focus. "
-        f"Understand the topic and emotional promise of this exact headline: {title}. "
-        "Build a visually rich, topic-specific cinematic scene that communicates the headline instantly. "
-        "Choose 3 to 5 relevant physical objects, tools, symbols or environmental details that genuinely belong "
-        "to this topic, and integrate them naturally into a coherent real location. Avoid generic random props. "
-        "Create a beautiful layered background with cinematic depth, realistic environmental details, "
-        "softly blurred background (shallow depth of field), tasteful bokeh lights and atmospheric separation. "
-        "The person and the most important topic-related foreground details must stay sharp; blur only the "
-        "distant background, not the subject. Use dramatic but natural key light, colored rim light, rich "
-        "contrast, premium color grading, realistic textures and an expensive editorial photography look. "
-        "The scene must fill the entire frame edge to edge. Never use an empty black void, plain black studio, "
-        "blank wall, or large empty dark region. Keep the subject prominent and the face unobstructed. "
-        "Reserve a modest naturally darker area in the lower-middle for a separate headline overlay, but keep "
-        "the environment and scene visible behind it. "
-        "Do not render any writing: no text, letters, words, numbers, pseudo-text, gibberish, captions, labels, "
-        "logos, watermarks, signs, billboards, readable screens, posters or typography. Screens may show only "
-        "abstract nonverbal graphics. The app will add the exact headline separately. "
-        "The final result should feel like a high-end cinematic Reels cover: clear subject, beautiful blurred "
-        "environment, topic-specific storytelling, strong composition, and no extra text."
-    )
-    endpoint = (
-        "https://api.cloudflare.com/client/v4/accounts/"
-        f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/{CLOUDFLARE_FLUX_MODEL}"
-    )
-    headers = {"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"}
-    form_data = {"prompt": prompt, "width": "768", "height": "1365", "guidance": "4"}
-    files = {
-        "input_image_0": ("gapcut-reference.jpg", reference_bytes, "image/jpeg")
-    }
+    await WALLET.wait()
+    work_id = "cover-" + uuid.uuid4().hex
+    charge(work_id, user["id"], tokens.COVER_COST)
+    made_by_ai = False
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=25.0)) as client:
-            response = await client.post(endpoint, headers=headers, data=form_data, files=files)
-            if response.status_code >= 400:
-                logger.error("Cloudflare FLUX failed: %s %s", response.status_code, response.text[:1000])
-                if response.status_code in (401, 403):
-                    raise HTTPException(status_code=503, detail="Cloudflare API Token нодуруст аст ё Workers AI фаъол нест.")
-                if response.status_code == 429:
-                    raise HTTPException(status_code=429, detail="Лимити ройгони Cloudflare барои имрӯз тамом шуд. Пагоҳ боз кӯшиш кунед.")
-                raise HTTPException(status_code=502, detail="Cloudflare FLUX генератсияро иҷро карда натавонист.")
-            try:
-                payload = response.json()
-                encoded_image = (payload.get("result") or {}).get("image")
-                if isinstance(encoded_image, str) and encoded_image.startswith("data:"):
-                    encoded_image = encoded_image.split(",", 1)[-1]
-                if not encoded_image and payload.get("success") is False:
-                    raise ValueError(str(payload.get("errors") or "Cloudflare generation failed"))
-                if not encoded_image:
-                    raise ValueError("Image field missing")
-                generated_bytes = base64.b64decode(encoded_image, validate=True)
-            except Exception:
-                logger.exception("Unexpected Cloudflare FLUX response: %s", response.text[:700])
-                raise HTTPException(status_code=502, detail="Cloudflare аз генератор ҷавоби тасвирӣ барнагардонд.")
-
-        final_bytes = _compose_cover_image(generated_bytes, title)
-        logger.info("Cloudflare FLUX Reels cover generated for Telegram user %s", user["id"])
-        return Response(content=final_bytes, media_type="image/jpeg", headers={
-            "Content-Disposition": 'inline; filename="OSONI_FLUX_Cover.jpg"',
-            "Cache-Control": "no-store",
-        })
-    except HTTPException:
-        raise
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Cloudflare FLUX вақти зиёд гирифт. Боз кӯшиш кунед.")
-    except httpx.HTTPError:
-        logger.exception("Cloudflare FLUX API request failed")
-        raise HTTPException(status_code=502, detail="Ба Cloudflare Workers AI пайваст нашуд.")
-
-
+        raw = None
+        if LLM_API_KEY and LLM_CHAT_URL:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                raw = await llm_json(client, covers.BRIEF_PROMPT, title)
+        brief = covers.read_brief(raw, title)
+        picture = await cover_picture(title, brief, small, fmt)
+        cover = await asyncio.to_thread(covers.compose, picture or photos[0], title, fmt, brief)
+        made_by_ai = bool(picture)
+    except Exception:
+        logger.exception("Cover failed")
+        raise HTTPException(status_code=500, detail="Обложка не получилась. Токен возвращён. / Обложка нашуд, токен баргашт.")
+    finally:
+        # Without the AI scene the user still gets the photo with the headline, but for free.
+        if made_by_ai:
+            work_done(work_id, user["id"])
+        else:
+            WALLET.refund(work_id)
+    sent = True
+    try:
+        await bot.send_photo(int(user["id"]), BufferedInputFile(cover, "OSONI_cover.jpg"),
+                             caption="✅ Обложкаи шумо тайёр аст! / Ваша обложка готова!")
+    except Exception:
+        logger.warning("Could not send a cover to the chat", exc_info=True)
+        sent = False
+    return {"image": "data:image/jpeg;base64," + base64.b64encode(cover).decode(), "ai": made_by_ai, "sent": sent}
 
 
 
@@ -5580,6 +5571,8 @@ async def health():
         "status": "healthy", "service": BRAND, "version": VERSION,
         # Only whether a key is set, so that the owner can check the server settings.
         "features": {
+            "wallet": WALLET.ready,
+            "covers": bool(covers and CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN),
             "speech": bool(GROQ_API_KEY), "speech_elevenlabs": bool(ELEVENLABS_API_KEY),
             "ai_editor": bool(LLM_API_KEY and LLM_CHAT_URL), "images": bool(PIXABAY_API_KEY),
         },
@@ -5600,74 +5593,37 @@ async def api_me(
     }
 
 
-# ---------------------------------------------------------
-# One-shot endpoint (compatible with the existing Mini App)
-# ---------------------------------------------------------
+@app.get("/api/wallet")
+async def wallet_info(x_init_data: str = Header(default="")):
+    user = require_user(x_init_data)
+    if not await WALLET.wait():
+        raise HTTPException(status_code=503, detail="Баланс сейчас недоступен. Попробуйте через минуту.")
+    account = WALLET.user(user["id"])
+    return {
+        "id": str(user["id"]), "tokens": account["t"], "unlimited": is_owner(user),
+        "invited": account.get("inv", 0), "invite_link": await invite_link(user["id"]),
+        "video_cost": tokens.VIDEO_COST, "cover_cost": tokens.COVER_COST,
+        "invite_tokens": tokens.INVITE_TOKENS, "packs": tokens.PACKS,
+    }
 
-@app.post("/api/process")
-async def api_process(
-    file: UploadFile = File(...),
-    style: str = Form("viral"),
-    language: str = Form("tg_ru"),
-    video_format: str = Form("9:16"),
-    init_data: str = Form(""),
-    x_init_data: str = Header(default=""),
-):
-    user = require_user(init_data, x_init_data)
-    style = clean_style(style)
-    language = clean_language(language)
-    video_format = clean_format(video_format)
 
-    if PROCESS_LOCK.locked():
-        raise HTTPException(
-            status_code=429,
-            detail="Сервер сейчас обрабатывает другое видео. Попробуйте позже.",
-            headers={"Retry-After": "30"},
-        )
-
-    work_dir = None
+@app.post("/api/wallet/invoice")
+async def wallet_invoice(pack: int = Form(...), x_init_data: str = Header(default="")):
+    """Payment link in Telegram Stars, the only currency Telegram allows for digital goods."""
+    user = require_user(x_init_data)
+    if not 0 <= pack < len(tokens.PACKS):
+        raise HTTPException(status_code=400, detail="Такого пакета нет.")
+    chosen = tokens.PACKS[pack]
     try:
-        async with PROCESS_LOCK:
-            work_dir = new_work_dir()
-            logger.info("Upload started. Telegram user ID: %s", user["id"])
-
-            input_path = await save_upload(file, work_dir)
-            info, duration = await inspect_video(input_path)
-
-            audio_path = work_dir / "audio.mp3"
-            await extract_audio(input_path, audio_path, work_dir)
-            words, _ = await transcribe_video(
-                audio_path, work_dir, language, duration, lambda p, s: None
-            )
-
-            output_path = work_dir / "gapcut_ai.mp4"
-            await render_video(
-                input_path, output_path, work_dir, words, style, video_format,
-                info, duration, lambda p, s: None,
-            )
-
-        return FileResponse(
-            path=str(output_path),
-            media_type="video/mp4",
-            filename=VIDEO_FILE_NAME,
-            background=BackgroundTask(shutil.rmtree, str(work_dir), ignore_errors=True),
+        link = await bot.create_invoice_link(
+            title=f"{chosen['tokens']} токенов", description=f"Токены для монтажа и обложек в {BRAND}",
+            payload=tokens.payload_for(user["id"], chosen), provider_token="", currency="XTR",
+            prices=[LabeledPrice(label=f"{chosen['tokens']} токенов", amount=chosen["stars"])],
         )
-
-    except HTTPException:
-        if work_dir:
-            shutil.rmtree(work_dir, ignore_errors=True)
-        raise
-    except UserError as error:
-        if work_dir:
-            shutil.rmtree(work_dir, ignore_errors=True)
-        raise HTTPException(status_code=error.status_code, detail=error.message)
     except Exception:
-        logger.exception("Video processing failed")
-        if work_dir:
-            shutil.rmtree(work_dir, ignore_errors=True)
-        raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера.")
-    finally:
-        await file.close()
+        logger.exception("Could not create an invoice")
+        raise HTTPException(status_code=502, detail="Telegram не открыл оплату. Попробуйте ещё раз.")
+    return {"link": link}
 
 
 # ---------------------------------------------------------
@@ -5681,9 +5637,32 @@ async def list_jobs(
 ):
     user = require_user(x_init_data, init_data)
     purge_expired_jobs()
-    user_jobs = [job for job in JOBS.values() if job["user_id"] == user["id"]]
-    user_jobs.sort(key=lambda job: job.get("updated", 0), reverse=True)
-    return {"jobs": [public_job(job) for job in user_jobs[:20]]}
+    await WALLET.wait(8)
+    found = [public_job(job) for job in JOBS.values() if job["user_id"] == user["id"]]
+    found += [stored_job(job_id, entry) for job_id, entry in WALLET.videos.items()
+              if job_id not in JOBS and entry["u"] == str(user["id"]) and WALLET.video(job_id)]
+    found.sort(key=lambda item: item["updated"], reverse=True)
+    return {"jobs": found[:30]}
+
+
+TELEGRAM_DOWNLOAD_LIMIT = 20 * 1024 * 1024
+
+
+def stored_job(job_id, entry):
+    """A finished video that is only kept by Telegram (the server was restarted)."""
+    data = {
+        "job_id": job_id, "status": "done", "stage": "Видео готово", "progress": 100, "error": None,
+        "filename": entry["n"], "updated": entry["at"], "expires": entry["at"] + tokens.KEEP_SECONDS,
+        "delivery": "sent", "delivery_error": "", "stored": True,
+    }
+    if entry["s"] < TELEGRAM_DOWNLOAD_LIMIT:  # bots cannot download bigger files
+        data["file_url"] = file_path_for(job_id)
+    return data
+
+
+def stored_video(job_id, user=None):
+    entry = WALLET.video(job_id) if job_id not in JOBS else None
+    return entry if entry and (user is None or entry["u"] == str(user["id"])) else None
 
 
 @app.post("/api/jobs", status_code=202)
@@ -5699,6 +5678,7 @@ async def create_job(
     user = require_user(init_data, x_init_data)
     language = clean_language(language)
     files = file
+    await WALLET.wait()
     if len(files) > MAX_CLIPS:
         raise HTTPException(status_code=400, detail=f"Можно выбрать не больше {MAX_CLIPS} видео.")
     model = GROQ_MODEL_BEST if str(quality).strip().lower() == "best" else GROQ_MODEL
@@ -5776,6 +5756,11 @@ async def create_job(
             await item.close()
 
     job_id = uuid.uuid4().hex
+    try:
+        charge(job_id, user["id"], tokens.VIDEO_COST)
+    except HTTPException:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise
     job = {
         "id": job_id,
         "user_id": user["id"],
@@ -5826,7 +5811,9 @@ async def job_status(
     init_data: str = Query(default=""),
 ):
     user = require_user(x_init_data, init_data)
-    return public_job(get_job(job_id, user))
+    await WALLET.wait(8)
+    entry = stored_video(job_id, user)
+    return stored_job(job_id, entry) if entry else public_job(get_job(job_id, user))
 
 
 @app.post("/api/jobs/{job_id}/render", status_code=202)
@@ -5898,6 +5885,7 @@ async def start_render(
         except UserError as error:
             raise HTTPException(status_code=400, detail=error.message)
 
+    charge_again(job)
     touch(job, status="rendering", stage="В очереди", progress=0, error=None)
     spawn(run_render_job(job, style, video_format, parsed_lines, options))
     return public_job(job)
@@ -5943,6 +5931,7 @@ async def rerender_with_text(
     options = dict(job.get("render_options") or {})
     if options.get("broll", "auto") != "off":
         options["cards"] = list(job.get("cards") or [])
+    charge_again(job)
     job["delivery"], job["delivery_error"] = "", ""
     touch(job, words=words, lines=make_lines(words), status="rendering",
           stage="В очереди", progress=0, error=None)
@@ -5957,6 +5946,19 @@ async def download_by_link(job_id: str, token: str = Query(default="")):
     """Direct signed link, used by Telegram's own file downloader and by browsers."""
     if not hmac.compare_digest(token.encode(), file_token(job_id).encode()):
         raise HTTPException(status_code=403, detail="Неверная ссылка.")
+    await WALLET.wait(8)
+    entry = stored_video(job_id)
+    if entry and entry["s"] < TELEGRAM_DOWNLOAD_LIMIT:
+        try:
+            stored = await bot.get_file(entry["f"])
+            content = (await bot.download_file(stored.file_path, timeout=120)).read()
+        except Exception:
+            logger.exception("Could not fetch a stored video")
+            raise HTTPException(status_code=502, detail="Telegram не отдал видео. Попробуйте ещё раз.")
+        return Response(content=content, media_type="video/mp4", headers={
+            "Access-Control-Allow-Origin": "https://web.telegram.org",
+            "Content-Disposition": f'attachment; filename="{VIDEO_FILE_NAME}"',
+        })
     job = JOBS.get(job_id)
     output = job.get("output") if job else None
     if not output or job["status"] != "done" or not Path(output).exists():
@@ -5971,7 +5973,17 @@ async def download_by_link(job_id: str, token: str = Query(default="")):
 @app.post("/api/jobs/{job_id}/send", status_code=202)
 async def send_job_to_chat(job_id: str, x_init_data: str = Header(default="")):
     """Send the finished video to the chat again."""
-    job = get_job(job_id, require_user(x_init_data))
+    user = require_user(x_init_data)
+    await WALLET.wait(8)
+    entry = stored_video(job_id, user)
+    if entry:
+        try:
+            await bot.send_video(chat_id=int(user["id"]), video=entry["f"], supports_streaming=True)
+        except Exception:
+            logger.exception("Could not send a stored video")
+            raise HTTPException(status_code=502, detail="Telegram видеоро нафиристод. Боз кӯшиш кунед.")
+        return stored_job(job_id, entry)
+    job = get_job(job_id, user)
     if job["status"] != "done" or not job.get("output"):
         raise HTTPException(status_code=409, detail="Видео ещё не готово.")
     if job.get("delivery") != "sending":

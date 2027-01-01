@@ -7,8 +7,9 @@
 <title>OSONI МОНТАЖ</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="delivery.js?v=2"></script>
+<script src="common.js?v=1"></script>
 <script src="styles.js"></script>
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 <style>
 body{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 110px)}
 .pick{position:relative;display:block;border:1.5px dashed #6a5f55;border-radius:16px;background:var(--card);padding:24px 16px;text-align:center}
@@ -51,7 +52,6 @@ details>div:last-child{padding-bottom:16px}
 .dots .on{box-shadow:0 0 0 3px var(--tx)}
 .bar{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);background:var(--bg);border-top:1px solid var(--line)}
 .bar>div{max-width:520px;margin:0 auto}
-.status{margin:0;font-size:15px}.status.bad{color:var(--bad)}
 .track{height:8px;border-radius:4px;background:var(--raise);overflow:hidden;margin:10px 0}
 .track i{display:block;height:100%;width:0;background:var(--ac);transition:width .4s}
 #result{border-radius:16px;background:var(--card);padding:18px 16px}
@@ -119,7 +119,8 @@ details>div:last-child{padding-bottom:16px}
 
 <div class="bar"><div>
   <div id="progress" class="hidden"><p class="status" id="status" role="status"></p><div class="track"><i id="track"></i></div></div>
-  <button class="btn" type="button" id="start" data-t="start"></button>
+  <a class="btn hidden" id="buy" href="tokens.html" data-t="buy" style="margin-bottom:10px"></a>
+  <button class="btn" type="button" id="start"></button>
 </div></div>
 
 <script>
@@ -134,7 +135,7 @@ ru:{video:"1. Видео",videoS:"Выберите один или сразу н
  setup:"3. Настройки",lang:"Язык речи",langTg:"Таджикский",langRu:"Русский",langMix:"Смешанный",format:"Формат",
  clean:"Убрать лишнее",cleanS:"ИИ вырежет повторы и неудачные дубли",images:"Картинки по смыслу",imagesS:"ИИ сам найдёт и вставит",captions:"Субтитры",
  other:"Другие настройки",names:"Имена и бренды",namesS:"Через запятую — ИИ напишет их правильно",namesP:"Фирдавс, Somon Air",color:"Цвет акцента",size:"Размер текста",sizeS:"Мелкий",sizeM:"Средний",sizeL:"Крупный",cut:"Вырезать паузы",cutOff:"Нет",cutLight:"Длинные",cutTight:"Почти все",sounds:"Звуковые эффекты",
- start:"Начать монтаж",noVideo:"Сначала выберите видео.",outside:"Откройте приложение через Telegram-бота.",upload:"Загружаем видео…",hearing:"Распознаём речь…",building:"Собираем ролик…",rendering:"Монтируем…",canClose:"Приложение можно закрыть: ролик придёт в чат.",
+ start:"Начать монтаж",cost:"ток.",buy:"Получить токены",few:(n,h)=>`Нужно токенов: ${n}. У вас: ${h}.`,noVideo:"Сначала выберите видео.",outside:"Откройте приложение через Telegram-бота.",upload:"Загружаем видео…",hearing:"Распознаём речь…",building:"Собираем ролик…",rendering:"Монтируем…",canClose:"Приложение можно закрыть: ролик придёт в чат.",
  ready:"Ролик готов",made:(a)=>`Кадров: ${a.clips}. Было ${a.before} сек, стало ${a.after} сек.`,short:" Ролик ограничен 60 секундами, поэтому часть текста не вошла.",toChat:"В чат",save:"Скачать",sending:"Отправляем в чат…",sent:"Видео отправлено в чат с ботом.",notSent:"Видео готово, но в чат не отправилось: ",
  fixT:"Исправить текст",fixS:"Если слово написано неверно, исправьте его. Имена и названия запомним для следующих видео.",fixB:"Смонтировать с новым текстом",emptyText:"Текст пустой.",err:"Ошибка",long:"Видео ещё обрабатывается. Готовый ролик придёт в чат.",server:"Сервер не ответил. Проверьте интернет и попробуйте ещё раз."},
 tg:{video:"1. Видео",videoS:"Як ё якбора якчанд кадрро интихоб кунед. ИИ аз онҳо як ролик месозад.",pick:"Интихоби видео",pickMore:"Боз илова кардан",limits:"Як видео — то 60 сония. Якчанд видео — ҳамагӣ то 3 дақиқа.",
@@ -143,7 +144,7 @@ tg:{video:"1. Видео",videoS:"Як ё якбора якчанд кадрро
  setup:"3. Танзимот",lang:"Забони гуфтор",langTg:"Тоҷикӣ",langRu:"Русӣ",langMix:"Омехта",format:"Формат",
  clean:"Қисмҳои нодаркорро буридан",cleanS:"ИИ такрорҳо ва дублҳои нобобро мебурад",images:"Суратҳо аз рӯйи маъно",imagesS:"ИИ худаш меёбад ва мегузорад",captions:"Субтитрҳо",
  other:"Танзимоти дигар",names:"Номҳо ва брендҳо",namesS:"Бо вергул — ИИ онҳоро дуруст менависад",namesP:"Фирдавс, Somon Air",color:"Ранги асосӣ",size:"Андозаи матн",sizeS:"Хурд",sizeM:"Миёна",sizeL:"Калон",cut:"Буридани таваққуфҳо",cutOff:"Не",cutLight:"Дарозҳо",cutTight:"Қариб ҳама",sounds:"Эффектҳои садоӣ",
- start:"Оғози монтаж",noVideo:"Аввал видео интихоб кунед.",outside:"Барномаро аз боти Telegram кушоед.",upload:"Видео бор мешавад…",hearing:"Сухан шинохта мешавад…",building:"Ролик ҷамъ карда мешавад…",rendering:"Монтаж мешавад…",canClose:"Барномаро пӯшидан мумкин аст: видео ба чат меояд.",
+ start:"Оғози монтаж",cost:"токен",buy:"Гирифтани токен",few:(n,h)=>`${n} токен лозим аст. Шумо доред: ${h}.`,noVideo:"Аввал видео интихоб кунед.",outside:"Барномаро аз боти Telegram кушоед.",upload:"Видео бор мешавад…",hearing:"Сухан шинохта мешавад…",building:"Ролик ҷамъ карда мешавад…",rendering:"Монтаж мешавад…",canClose:"Барномаро пӯшидан мумкин аст: видео ба чат меояд.",
  ready:"Видео тайёр аст",made:(a)=>`Кадрҳо: ${a.clips}. ${a.before} сония буд, ${a.after} сония шуд.`,short:" Ролик то 60 сония маҳдуд аст, барои ҳамин як қисми матн надаромад.",toChat:"Ба чат",save:"Боргирӣ",sending:"Ба чат фиристода мешавад…",sent:"Видео ба чати шумо бо бот фиристода шуд.",notSent:"Видео тайёр аст, вале ба чат нарафт: ",
  fixT:"Ислоҳи матн",fixS:"Агар калимае нодуруст бошад, онро ислоҳ кунед. Номҳоро барои видеоҳои оянда дар ёд мегирем.",fixB:"Бо матни нав аз нав сохтан",emptyText:"Матн холӣ аст.",err:"Хато",long:"Видео ҳоло коркард мешавад. Ролики тайёр ба чат меояд.",server:"Сервер ҷавоб надод. Интернетро санҷед ва боз кӯшиш кунед."}
 };
@@ -160,8 +161,16 @@ function applyLanguage(lang){
   document.querySelectorAll("[data-lang]").forEach(b=>{b.classList.toggle("on",b.dataset.lang===L);b.setAttribute("aria-pressed",b.dataset.lang===L)});
   document.querySelectorAll("[data-switch]").forEach(b=>b.setAttribute("aria-label",t(b.dataset.switch)));
   if(!busy)$("progress").classList.add("hidden");
-  renderClips();renderStyles();showResultNote();
+  renderClips();renderStyles();showResultNote();showCost();
 }
+let wallet=null;
+const poor=()=>wallet&&!wallet.unlimited&&wallet.tokens<wallet.video_cost;
+function showCost(){
+  $("start").textContent=t("start")+(wallet&&!wallet.unlimited?" · "+wallet.video_cost+" "+t("cost"):"");
+  $("buy").classList.toggle("hidden",!poor());$("start").classList.toggle("hidden",busy||!!poor());
+  if(poor()&&!busy&&!completedJobId)setStatus(t("few")(wallet.video_cost,wallet.tokens));
+}
+async function loadWallet(){try{wallet=await Osoni.wallet()}catch(e){}showCost()}
 
 /* ---- videos ---- */
 const seconds=n=>Math.round(n)+" "+t("sec");
@@ -309,7 +318,7 @@ async function waitForJob(id){
 }
 function working(on){
   busy=on;["start","chatBtn","downloadBtn","retextBtn"].forEach(id=>$(id).disabled=on);$("file").disabled=on;
-  $("start").classList.toggle("hidden",on);
+  if(on)$("start").classList.add("hidden");else loadWallet();
 }
 function upload(body){ // XMLHttpRequest, because fetch cannot report upload progress
   return new Promise((ok,fail)=>{
@@ -383,7 +392,7 @@ $("retextBtn").onclick=async()=>{
 };
 $("back").onclick=()=>{if(history.length>1)history.back();else location.href="index.html"};
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>applyLanguage(b.dataset.lang));
-applyLanguage(L);chooseStyle(store.get("gapcut_style","neon"));
+applyLanguage(L);loadWallet();chooseStyle(store.get("gapcut_style","neon"));
 </script>
 </body>
 </html>

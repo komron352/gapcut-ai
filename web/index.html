@@ -7,8 +7,8 @@
 <title>OSONI МОНТАЖ</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="delivery.js?v=2"></script>
-<script src="styles.js"></script>
-<link rel="stylesheet" href="app.css?v=1">
+<script src="common.js?v=1"></script>
+<link rel="stylesheet" href="app.css?v=2">
 <style>
 .start{display:block;border-radius:20px;background:var(--ac);color:var(--on);padding:24px 20px 20px;text-decoration:none;margin-bottom:30px}
 .start strong{display:block;font:600 34px/1.12 Oswald,sans-serif;text-wrap:balance}
@@ -25,10 +25,10 @@
 
   <a class="start" href="editor.html"><strong data-t="startT"></strong><p data-t="startS"></p><span data-t="startB"></span></a>
 
-  <section>
-    <h2 data-t="styles"></h2>
-    <p class="note" data-t="stylesS"></p>
-    <div class="strip" id="styles"></div>
+  <section class="list">
+    <a class="line" href="cover.html"><span><span data-t="cover"></span><small data-t="coverS"></small></span><span class="go">›</span></a>
+    <a class="line" href="tokens.html"><span><span data-t="tokens"></span><small id="tokensS"></small></span><span class="go">›</span></a>
+    <a class="line" href="tokens.html#invite"><span><span data-t="invite"></span><small data-t="inviteS"></small></span><span class="go">›</span></a>
   </section>
 
   <section>
@@ -40,7 +40,6 @@
   <section>
     <h2 data-t="more"></h2>
     <div class="list">
-      <a class="line" href="photo.html?mode=cover"><span><span data-t="cover"></span><small data-t="coverS"></small></span><span class="go">›</span></a>
       <a class="line" href="script.html"><span><span data-t="script"></span><small data-t="scriptS"></small></span><span class="go">›</span></a>
       <a class="line" data-link="https://t.me/gapcutai" href="https://t.me/gapcutai"><span data-t="channel"></span><span class="go">›</span></a>
       <a class="line" data-link="https://t.me/aikomron" href="https://t.me/aikomron"><span data-t="support"></span><span class="go">›</span></a>
@@ -53,9 +52,9 @@ const tg=window.Telegram&&Telegram.WebApp;
 if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#131110");tg.setBackgroundColor("#131110")}catch(e){}}
 const API="https://gapcut-ai.onrender.com",$=id=>document.getElementById(id);
 const T={
-ru:{startT:"Один ролик из ваших кадров",startS:"Загрузите одно или несколько видео. ИИ уберёт лишнее, добавит субтитры и картинки.",startB:"Начать монтаж",styles:"Стили",stylesS:"Нажмите на стиль, чтобы начать с ним",jobs:"Мои ролики",empty:"Здесь появятся ваши готовые ролики.",outside:"Откройте приложение через Telegram-бота, чтобы увидеть свои ролики.",failed:"Не удалось загрузить список роликов.",more:"Ещё",cover:"Обложка",coverS:"Картинка для Reels и TikTok",script:"Сценарий",scriptS:"ИИ напишет текст для видео",channel:"Наш канал",support:"Поддержка",send:"В чат",sent:"Отправлено",save:"Скачать",wait:"Подождите…",err:"Ошибка",
+ru:{startT:"Один ролик из ваших кадров",startS:"Загрузите одно или несколько видео. ИИ уберёт лишнее, добавит субтитры и картинки.",startB:"Начать монтаж",tokens:"Токены",balance:n=>"У вас: "+n,free:"без ограничений",tokensS:"Баланс и покупка",invite:"Пригласить друга",inviteS:"Токены за каждого друга",kept:"Готовые ролики хранятся 2 дня, потом удаляются.",left:h=>h>=24?`Удалится через ${Math.floor(h/24)} д ${h%24} ч`:h>=1?`Удалится через ${h} ч`:"Скоро удалится",jobs:"Мои ролики",empty:"Здесь появятся ваши готовые ролики.",outside:"Откройте приложение через Telegram-бота, чтобы увидеть свои ролики.",failed:"Не удалось загрузить список роликов.",more:"Ещё",cover:"Обложка для видео",coverS:"Ваше фото и текст, остальное сделает ИИ",script:"Сценарий",scriptS:"ИИ напишет текст для видео",channel:"Наш канал",support:"Поддержка",send:"В чат",sent:"Отправлено",save:"Скачать",wait:"Подождите…",err:"Ошибка",
  st:{queued:"В очереди",transcribing:"Распознаём речь",transcribed:"Готовим монтаж",rendering:"Монтируем",done:"Готово",error:"Ошибка"}},
-tg:{startT:"Аз кадрҳои шумо як ролик",startS:"Як ё якчанд видео бор кунед. ИИ қисмҳои нодаркорро мебурад, субтитр ва суратҳо илова мекунад.",startB:"Оғози монтаж",styles:"Услубҳо",stylesS:"Услубро пахш кунед, то бо он оғоз кунед",jobs:"Видеоҳои ман",empty:"Видеоҳои тайёри шумо дар ин ҷо пайдо мешаванд.",outside:"Барои дидани видеоҳои худ барномаро аз боти Telegram кушоед.",failed:"Рӯйхати видеоҳо кушода нашуд.",more:"Боз",cover:"Муқова",coverS:"Сурат барои Reels ва TikTok",script:"Сенария",scriptS:"ИИ барои видео матн менависад",channel:"Канали мо",support:"Дастгирӣ",send:"Ба чат",sent:"Фиристода шуд",save:"Боргирӣ",wait:"Интизор шавед…",err:"Хато",
+tg:{startT:"Аз кадрҳои шумо як ролик",startS:"Як ё якчанд видео бор кунед. ИИ қисмҳои нодаркорро мебурад, субтитр ва суратҳо илова мекунад.",startB:"Оғози монтаж",tokens:"Токенҳо",balance:n=>"Шумо доред: "+n,free:"бе маҳдудият",tokensS:"Баланс ва харид",invite:"Даъвати дӯст",inviteS:"Барои ҳар дӯст токен мегиред",kept:"Видеоҳои тайёр 2 рӯз меистанд, баъд худашон нест мешаванд.",left:h=>h>=24?`Баъди ${Math.floor(h/24)} рӯзу ${h%24} соат нест мешавад`:h>=1?`Баъди ${h} соат нест мешавад`:"Ба зудӣ нест мешавад",jobs:"Видеоҳои ман",empty:"Видеоҳои тайёри шумо дар ин ҷо пайдо мешаванд.",outside:"Барои дидани видеоҳои худ барномаро аз боти Telegram кушоед.",failed:"Рӯйхати видеоҳо кушода нашуд.",more:"Боз",cover:"Обложка барои видео",coverS:"Акс ва матн аз шумо, боқиашро ИИ месозад",script:"Сенария",scriptS:"ИИ барои видео матн менависад",channel:"Канали мо",support:"Дастгирӣ",send:"Ба чат",sent:"Фиристода шуд",save:"Боргирӣ",wait:"Интизор шавед…",err:"Хато",
  st:{queued:"Дар навбат",transcribing:"Сухан шинохта мешавад",transcribed:"Монтаж омода мешавад",rendering:"Монтаж мешавад",done:"Тайёр",error:"Хато"}}
 };
 let L="tg";
@@ -64,23 +63,12 @@ function render(){
   document.documentElement.lang=L;
   document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T[L][e.dataset.t]);
   document.querySelectorAll("[data-lang]").forEach(b=>{b.classList.toggle("on",b.dataset.lang===L);b.setAttribute("aria-pressed",b.dataset.lang===L)});
-  const strip=$("styles");strip.textContent="";
-  GAPCUT_STYLES.forEach(s=>{
-    const card=document.createElement("button");card.type="button";card.className="style-card";
-    const media=document.createElement("span");media.className="style-media";
-    const video=document.createElement("video");video.muted=video.loop=video.playsInline=true;video.preload="none";
-    video.setAttribute("muted","");video.setAttribute("playsinline","");
-    video.poster="assets/styles/"+s.id+".webp";video.src="assets/styles/"+s.id+".mp4";
-    const name=document.createElement("b");name.textContent=s.name[L];
-    media.append(video);card.append(media,name);strip.append(card);
-    card.onclick=()=>{try{localStorage.setItem("gapcut_style",s.id)}catch(e){}location.href="editor.html"};
-    if(seen)seen.observe(video);
-  });
+  Osoni.menu(0,L);showBalance();
   loadJobs();
 }
-const seen="IntersectionObserver" in window?new IntersectionObserver(list=>list.forEach(x=>{
-  if(x.isIntersecting)x.target.play().catch(()=>{});else x.target.pause();
-}),{threshold:.5}):null;
+let wallet=null;
+function showBalance(){$("tokensS").textContent=wallet?T[L].balance(wallet.unlimited?T[L].free:wallet.tokens):T[L].tokensS}
+Osoni.wallet().then(w=>{wallet=w;showBalance()}).catch(()=>{});
 let round=0,timer=0;
 async function loadJobs(){
   const mine=++round,note=$("jobsNote"),box=$("jobs"),t=T[L];clearTimeout(timer);
@@ -90,7 +78,7 @@ async function loadJobs(){
     if(!r.ok)throw 0;
     const jobs=(await r.json()).jobs||[];
     if(mine!==round)return;
-    box.textContent="";note.textContent=jobs.length?"":t.empty;
+    box.textContent="";note.textContent=jobs.length?t.kept:t.empty;
     jobs.forEach(job=>box.append(jobCard(job,t)));
     if(jobs.some(j=>["queued","transcribing","transcribed","rendering"].includes(j.status)))timer=setTimeout(loadJobs,6000);
   }catch(e){if(mine===round)note.textContent=t.failed}
@@ -110,8 +98,10 @@ function jobCard(job,t){
       pair.append(b);
     };
     add(t.send,t.sent,false,()=>GapcutDelivery.sendToChat(API,job.job_id));
-    add(t.save,t.save,true,()=>GapcutDelivery.download(API,job.job_id));
+    if(job.file_url)add(t.save,t.save,true,()=>GapcutDelivery.download(API,job.job_id));
+    else pair.style.gridTemplateColumns="1fr";
     card.append(pair);
+    if(job.expires)state.textContent+=" · "+t.left(Math.max(0,Math.floor((job.expires-Date.now()/1000)/3600)));
   }
   return card;
 }

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131110">
+<title>OSONI МОНТАЖ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="common.js?v=1"></script>
+<link rel="stylesheet" href="app.css?v=2">
+<style>
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.photo,.add{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--card)}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.photo button{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;padding:6px}
+.photo button span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(19,17,16,.82);font-size:15px;margin-left:auto}
+.add{display:grid;place-items:center;border:1.5px dashed #6a5f55;color:var(--ac);font-weight:700;text-align:center;padding:10px}
+.add.first{grid-column:1/-1;aspect-ratio:auto;min-height:130px;font-size:17px}
+.add input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:0;cursor:pointer}
+.add:focus-within{outline:2px solid var(--ac);outline-offset:2px}
+textarea{width:100%;min-height:96px;resize:vertical;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:18px;font-weight:600}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--card)}
+.seg button{min-height:46px;border:0;border-radius:9px;background:none;color:var(--mu);font-weight:600}
+.seg .on{background:var(--raise);color:var(--tx)}
+#status{margin-bottom:12px}
+#buy{margin-bottom:10px}
+#result img{display:block;width:100%;border-radius:16px;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">OSONI <b>МОНТАЖ</b></div>
+    <div class="langs"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="tg">TJ</button></div>
+  </header>
+  <section id="result" class="hidden"><h2 data-t="ready"></h2><p class="note" id="resultNote" role="status"></p><img id="picture" alt=""></section>
+  <section><h2 data-t="photo"></h2><p class="note" data-t="photoS"></p><div class="photos" id="photos"></div></section>
+  <section><h2><label for="title" data-t="text"></label></h2><p class="note" data-t="textS"></p><textarea id="title" maxlength="90"></textarea></section>
+  <section><h2 data-t="format" style="margin-bottom:10px"></h2><div class="seg" id="format"><button type="button" data-v="9:16">9:16 · Reels, TikTok</button><button type="button" data-v="16:9">16:9 · YouTube</button></div></section>
+  <p class="status" id="status" role="status"></p>
+  <a class="btn hidden" id="buy" href="tokens.html" data-t="buy"></a>
+  <button class="btn" type="button" id="make"></button>
+</main>
+<script>
+const tg=Osoni.app,$=id=>document.getElementById(id);
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#131110");tg.setBackgroundColor("#131110")}catch(e){}}
+const T={
+ru:{photo:"1. Фото",photoS:"Ваше фото или фото товара. Можно до 3.",add:"Выбрать фото",more:"Ещё фото",del:"Убрать фото",text:"2. Текст на обложке",textS:"ИИ поймёт тему по тексту и сам придумает фон и детали.",ph:"Например: Как я нашёл 1000 клиентов",format:"3. Формат",make:"Сделать обложку",again:"Сделать ещё вариант",cost:"ток.",buy:"Получить токены",few:(n,h)=>`Нужно токенов: ${n}. У вас: ${h}.`,noPhoto:"Сначала выберите фото.",noText:"Напишите текст обложки.",big:"Фото больше 15 МБ. Выберите другое.",outside:"Откройте приложение через Telegram-бота.",wait:"ИИ делает обложку. Обычно это до минуты…",ready:"Обложка готова",sent:"Отправили её в чат с ботом.",notSent:"В чат отправить не удалось. Откройте бота, нажмите /start и сделайте обложку ещё раз.",plain:" ИИ-фон сейчас недоступен, поэтому текст поставили на ваше фото. Токен не списан."},
+tg:{photo:"1. Акс",photoS:"Акси худатон ё акси мол. То 3 акс мумкин аст.",add:"Интихоби акс",more:"Боз акс",del:"Нест кардани акс",text:"2. Матни болои обложка",textS:"ИИ аз матн мавзӯъро мефаҳмад ва замина ва чизҳои лозимро худаш месозад.",ph:"Мисол: Чӣ тавр 1000 муштарӣ ёфтам",format:"3. Формат",make:"Сохтани обложка",again:"Сохтани варианти дигар",cost:"токен",buy:"Гирифтани токен",few:(n,h)=>`${n} токен лозим аст. Шумо доред: ${h}.`,noPhoto:"Аввал акс интихоб кунед.",noText:"Матни обложкаро нависед.",big:"Акс аз 15 МБ калон аст. Дигарашро интихоб кунед.",outside:"Барномаро аз боти Telegram кушоед.",wait:"ИИ обложка месозад. Одатан то як дақиқа…",ready:"Обложка тайёр аст",sent:"Он ба чати шумо бо бот фиристода шуд.",notSent:"Ба чат фиристода нашуд. Ботро кушоед, /start-ро пахш кунед ва обложкаро аз нав созед.",plain:" Заминаи ИИ ҳоло дастрас нест, барои ҳамин матн болои акси худатон гузошта шуд. Токен гирифта нашуд."}
+};
+let L="tg",photos=[],format="9:16",wallet=null,busy=false,last=null;
+try{if(localStorage.getItem("gc_ui")==="ru")L="ru"}catch(e){}
+const t=k=>T[L][k];
+function say(text,bad){$("status").textContent=text;$("status").classList.toggle("bad",!!bad)}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll("[data-lang]").forEach(b=>{b.classList.toggle("on",b.dataset.lang===L);b.setAttribute("aria-pressed",b.dataset.lang===L)});
+  document.querySelectorAll("#format button").forEach(b=>{b.classList.toggle("on",b.dataset.v===format);b.setAttribute("aria-pressed",b.dataset.v===format)});
+  $("title").placeholder=t("ph");$("picture").alt=$("title").value;
+  if(last)$("resultNote").textContent=t(last.sent?"sent":"notSent")+(last.ai?"":t("plain"));
+  Osoni.menu(1,L);renderPhotos();showCost();
+}
+function renderPhotos(){
+  const box=$("photos");box.textContent="";
+  photos.forEach((p,i)=>{
+    const d=document.createElement("div"),img=document.createElement("img"),b=document.createElement("button"),x=document.createElement("span");
+    d.className="photo";img.src=p.url;img.alt="";b.type="button";x.textContent="✕";b.append(x);b.setAttribute("aria-label",t("del")+" "+(i+1));
+    b.onclick=()=>{if(busy)return;URL.revokeObjectURL(p.url);photos=photos.filter(q=>q!==p);renderPhotos()};
+    d.append(img,b);box.append(d);
+  });
+  if(photos.length>=3)return;
+  const label=document.createElement("label"),input=document.createElement("input");
+  label.className="add"+(photos.length?"":" first");label.append(t(photos.length?"more":"add"),input);
+  input.type="file";input.accept="image/*";input.multiple=true;input.id="file";input.disabled=busy;
+  input.onchange=()=>{
+    let bad=false;
+    for(const file of input.files){if(file.size>15*1048576){bad=true;continue}if(photos.length<3)photos.push({file,url:URL.createObjectURL(file)})}
+    say(bad?t("big"):"",bad);renderPhotos();
+  };
+  box.append(label);
+}
+function showCost(){
+  const poor=wallet&&!wallet.unlimited&&wallet.tokens<wallet.cover_cost;
+  $("make").textContent=t(last?"again":"make")+(wallet&&!wallet.unlimited?" · "+wallet.cover_cost+" "+t("cost"):"");
+  $("buy").classList.toggle("hidden",!poor);$("make").classList.toggle("hidden",!!poor);
+  if(poor&&!busy)say(t("few")(wallet.cover_cost,wallet.tokens));
+}
+async function loadWallet(){try{wallet=await Osoni.wallet()}catch(e){}showCost()}
+// Phone photos can be huge or HEIC: send an ordinary JPEG when the browser can make one.
+async function shrink(file){
+  try{
+    const bitmap=await createImageBitmap(file,{imageOrientation:"from-image"}),k=Math.min(1,2048/Math.max(bitmap.width,bitmap.height));
+    const c=document.createElement("canvas");c.width=Math.round(bitmap.width*k);c.height=Math.round(bitmap.height*k);
+    c.getContext("2d").drawImage(bitmap,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(b=>ok(b||file),"image/jpeg",.92));
+  }catch(e){return file}
+}
+$("make").onclick=async()=>{
+  if(busy)return;
+  const title=$("title").value.trim();
+  if(!photos.length)return say(t("noPhoto"),true);
+  if(title.length<2)return say(t("noText"),true);
+  if(!tg||!tg.initData)return say(t("outside"),true);
+  busy=true;$("make").disabled=true;say(t("wait"));
+  try{
+    const body=new FormData();
+    for(const p of photos)body.append("image",await shrink(p.file),"photo.jpg");
+    body.append("title",title);body.append("fmt",format);
+    last=await Osoni.call("/api/covers/create",{method:"POST",headers:{"X-Init-Data":tg.initData},body});
+    $("picture").src=last.image;$("result").classList.remove("hidden");say("");
+    $("result").scrollIntoView({block:"start",behavior:"smooth"});
+  }catch(e){say(e.message,true)}
+  finally{busy=false;$("make").disabled=false;render();loadWallet()}
+};
+document.querySelectorAll("#format button").forEach(b=>b.onclick=()=>{format=b.dataset.v;render()});
+document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{L=b.dataset.lang;try{localStorage.setItem("gc_ui",L)}catch(e){}if(!busy)say("");render()});
+render();loadWallet();
+</script>
+</body>
+</html>
