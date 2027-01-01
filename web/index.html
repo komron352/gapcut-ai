@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <title>GAPCUT AI</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="delivery.js"></script>
 <style>
 :root{--bg:#fff;--soft:#f3f3f6;--line:#e7e7ee;--tx:#14131a;--mu:#85829a;--g:linear-gradient(135deg,#ffa31a 0%,#ff3d7f 50%,#8b3dff 100%)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -227,19 +228,19 @@ async function loadJobs(){
       if(job.error){const err=document.createElement("div");err.className="job-meta";err.textContent=job.error;card.append(err);}
       if(job.status==="done"){
         const actions=document.createElement("div");actions.className="job-actions";
-        const btn=document.createElement("button");btn.textContent="⬇️ Скачать видео";
-        btn.onclick=async()=>{
-          btn.disabled=true;
-          try{
-            const r=await fetch(API+"/api/jobs/"+encodeURIComponent(job.job_id)+"/download",{headers:{"X-Init-Data":tg.initData}});
-            if(!r.ok)throw new Error("Ссылка на видео истекла или видео недоступно.");
-            const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
-            a.href=url;a.download="GAPCUT_AI.mp4";document.body.appendChild(a);a.click();a.remove();
-            setTimeout(()=>URL.revokeObjectURL(url),60000);
-          }catch(err){alert(err.message||"Ошибка скачивания");}
-          finally{btn.disabled=false;}
+        const button=(label,done,action)=>{
+          const btn=document.createElement("button");btn.textContent=label;
+          btn.onclick=async()=>{
+            btn.disabled=true;btn.textContent="⏳";
+            try{await action();btn.textContent=done;}
+            catch(err){btn.textContent=label;alert(err.message||"Ошибка");}
+            finally{btn.disabled=false;}
+          };
+          actions.append(btn);
         };
-        actions.append(btn);card.append(actions);
+        button("📩 Ба чат","✅ Фиристода шуд",()=>GapcutDelivery.sendToChat(API,job.job_id));
+        button("⬇️ Скачать","⬇️ Скачать",()=>GapcutDelivery.download(API,job.job_id));
+        card.append(actions);
       }
       list.append(card);
     });

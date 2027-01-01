@@ -54,6 +54,7 @@ from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     Update,
@@ -466,10 +467,28 @@ async def my_videos_handler(callback: CallbackQuery):
             result_lines.append(f"   {job['error']}")
         result_lines.append("")
 
+    send_rows = [
+        [InlineKeyboardButton(text=f"📩 Видеои {index} ба чат", callback_data=f"send:{job['id']}")]
+        for index, job in enumerate(user_jobs[:10], start=1)
+        if job.get("status") == "done"
+    ]
     await callback.message.answer(
         "\n".join(result_lines),
-        reply_markup=main_keyboard(),
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=send_rows + main_keyboard().inline_keyboard
+        ),
     )
+
+
+@dp.callback_query(F.data.startswith("send:"))
+async def send_video_handler(callback: CallbackQuery):
+    job = JOBS.get(callback.data.split(":", 1)[1])
+    if (not job or str(job.get("user_id")) != str(callback.from_user.id)
+            or job.get("status") != "done" or not job.get("output")):
+        await callback.answer("Видео дигар дар сервер нест.", show_alert=True)
+        return
+    await callback.answer("Видео фиристода мешавад…")
+    spawn(deliver_to_chat(job))
 
 
 TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL", "").strip().rstrip("/")
@@ -4399,6 +4418,9 @@ def public_job(job):
         data["broll_info"] = job.get("broll_info", {})
     if job["status"] == "done":
         data["download_url"] = f"/api/jobs/{job['id']}/download"
+        data["file_url"] = file_path_for(job["id"])
+        data["delivery"] = job.get("delivery", "")
+        data["delivery_error"] = job.get("delivery_error", "")
     return data
 
 
@@ -4483,6 +4505,80 @@ async def run_transcribe_job(job):
         fail_job(job, error)
 
 
+TELEGRAM_FILE_LIMIT = 49 * 1024 * 1024
+PUBLIC_API_URL = (
+    os.getenv("PUBLIC_API_URL", "") or os.getenv("RENDER_EXTERNAL_URL", "")
+).strip().rstrip("/")
+
+
+def file_token(job_id):
+    """Signature for the direct link: Telegram's downloader cannot send our auth header."""
+    return hmac.new(
+        BOT_TOKEN.encode(), f"gapcut-file:{job_id}".encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def file_path_for(job_id):
+    return f"/api/jobs/{job_id}/file?token={file_token(job_id)}"
+
+
+async def deliver_to_chat(job):
+    """Send the finished video to the user's chat; the outcome is kept for the Mini App."""
+    if job.get("delivery") == "sending":
+        return
+    job["delivery"], job["delivery_error"] = "sending", ""
+    path = Path(job["output"])
+    caption = "✅ Видеои шумо тайёр аст! / Ваш ролик готов!"
+    error_text = "Telegram файлро қабул накард. Боз кӯшиш кунед."
+    for attempt in range(3):
+        try:
+            chat_id = int(job["user_id"])
+            if path.stat().st_size > TELEGRAM_FILE_LIMIT:
+                keyboard = main_keyboard()
+                if PUBLIC_API_URL:
+                    keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                        text="⬇️ Боргирии видео", url=PUBLIC_API_URL + file_path_for(job["id"]),
+                    )]])
+                await bot.send_message(
+                    chat_id, caption + "\nФайл барои чат калон аст, онро бо тугма гиред.",
+                    reply_markup=keyboard,
+                )
+            elif attempt < 2:
+                info, duration = await get_video_info(path)
+                _, _, width, height = probe_summary(info)
+                await bot.send_video(
+                    chat_id=chat_id,
+                    video=FSInputFile(str(path), filename="GAPCUT_AI.mp4"),
+                    caption=caption, duration=int(duration), width=width, height=height,
+                    supports_streaming=True,
+                    # The default of 60 s is too short for a slow server connection.
+                    request_timeout=300,
+                )
+            else:
+                await bot.send_document(
+                    chat_id=chat_id,
+                    document=FSInputFile(str(path), filename="GAPCUT_AI.mp4"),
+                    caption=caption, request_timeout=300,
+                )
+            job["delivery"] = "sent"
+            logger.info("Job %s delivered to chat", job["id"])
+            return
+        except TelegramForbiddenError:
+            logger.warning("Job %s: the user has not started the bot or blocked it", job["id"])
+            error_text = "Ботро кушоед ва /start-ро пахш кунед, баъд боз фиристед."
+            break
+        except TelegramRetryAfter as error:
+            logger.warning("Job %s: Telegram asks to wait %s s", job["id"], error.retry_after)
+            await asyncio.sleep(min(60, error.retry_after + 1))
+        except Exception:
+            logger.exception("Job %s: sending to chat failed, attempt %s", job["id"], attempt + 1)
+            if not path.exists():
+                error_text = "Файл дигар дар сервер нест. Монтажро аз нав оғоз кунед."
+                break
+            await asyncio.sleep(3 * (attempt + 1))
+    job["delivery"], job["delivery_error"] = "failed", error_text
+
+
 async def run_render_job(job, style, video_format, lines, options):
     try:
         async with PROCESS_LOCK:
@@ -4539,22 +4635,8 @@ async def run_render_job(job, style, video_format, lines, options):
                 stage="Видео готово",
                 progress=100,
             )
-            try:
-                chat_id = int(job["user_id"])
-                if output_path.stat().st_size <= 49 * 1024 * 1024:
-                    await bot.send_video(
-                        chat_id=chat_id,
-                        video=FSInputFile(str(output_path)),
-                        caption="✅ Ваш ролик GAPCUT AI готов!",
-                    )
-                else:
-                    await bot.send_message(
-                        chat_id=chat_id,
-                        text="✅ Ваш ролик GAPCUT AI готов! Откройте Mini App → «Мои ролики», чтобы скачать его.",
-                        reply_markup=main_keyboard(),
-                    )
-            except Exception:
-                logger.exception("Could not notify Telegram user for job %s", job["id"])
+            # Outside the lock: a slow Telegram upload must not block the next job.
+            spawn(deliver_to_chat(job))
     except Exception as error:
         fail_job(job, error)
 
@@ -5565,6 +5647,35 @@ async def download_job(
         media_type="video/mp4",
         filename="GAPCUT_AI.mp4",
     )
+
+
+@app.api_route("/api/jobs/{job_id}/file", methods=["GET", "HEAD"])
+async def download_by_link(job_id: str, token: str = Query(default="")):
+    """Direct signed link, used by Telegram's own file downloader and by browsers."""
+    if not hmac.compare_digest(token.encode(), file_token(job_id).encode()):
+        raise HTTPException(status_code=403, detail="Неверная ссылка.")
+    job = JOBS.get(job_id)
+    output = job.get("output") if job else None
+    if not output or job["status"] != "done" or not Path(output).exists():
+        raise HTTPException(status_code=404, detail="Видео не найдено или истекло.")
+    touch(job)
+    return FileResponse(
+        path=str(output), media_type="video/mp4", filename="GAPCUT_AI.mp4",
+        headers={"Access-Control-Allow-Origin": "https://web.telegram.org"},
+    )
+
+
+@app.post("/api/jobs/{job_id}/send", status_code=202)
+async def send_job_to_chat(job_id: str, x_init_data: str = Header(default="")):
+    """Send the finished video to the chat again."""
+    job = get_job(job_id, require_user(x_init_data))
+    if job["status"] != "done" or not job.get("output"):
+        raise HTTPException(status_code=409, detail="Видео ещё не готово.")
+    if job.get("delivery") != "sending":
+        job["delivery"] = ""
+        spawn(deliver_to_chat(job))
+        await asyncio.sleep(0)
+    return public_job(job)
 
 
 @app.delete("/api/jobs/{job_id}")
