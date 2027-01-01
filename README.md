@@ -88,3 +88,10 @@ there and run `python tools/make_previews.py <id>`; the preview is made by the b
 
 `studio_style.py` draws six styles with the planning and speaker mask of `neon_style.py`: `gold`, `studio`
 (replaces the background), `glow`, `poster`, `sale` and `store`. Fonts are in `assets/studio` (SIL OFL).
+
+## Reels styles and text sounds
+
+`reels_style.py` adds nine complete styles on top of the studio ones: `glass`, `gift`, `present` (speaker moves
+into the lower half), `market`, `app`, `marker`, `cream`, `paper` and `fresh`. Each has its own text animation,
+scenes, cards and transitions. `sound_cues` gives every text that appears a synthesised sound (`SFX_SPECS` in
+`bot.py`); the editor sends the volume as `sound` and the text animation as `anim` (`mix` = the style's own).

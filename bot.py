@@ -92,8 +92,9 @@ try:
     import covers
     import neon_style
     import studio_style
+    import reels_style
 except ImportError:  # the styles with motion graphics need numpy and Pillow
-    covers = neon_style = studio_style = None
+    covers = neon_style = studio_style = reels_style = None
 
 
 # =========================================================
@@ -102,7 +103,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -185,8 +186,9 @@ BASE_DIR = Path(tempfile.gettempdir()) / "gapcut_ai"
 FONTS_DIR = Path(os.getenv("FONTS_DIR", str(Path(__file__).resolve().parent / "fonts")))
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".flv", ".wmv", ".3gp", ".3g2", ".mpeg", ".mpg", ".ts", ".mts", ".m2ts", ".vob", ".ogv", ".mxf", ".asf", ".f4v"}
-# Styles drawn frame by frame by neon_style.py and studio_style.py.
-GRAPHIC_STYLES = {"neon", "gold", "studio", "glow", "poster", "sale", "store"}
+# Styles drawn frame by frame by neon_style.py, studio_style.py and reels_style.py.
+GRAPHIC_STYLES = {"neon", "gold", "studio", "glow", "poster", "sale", "store",
+                  "glass", "gift", "present", "market", "app", "marker", "cream", "paper", "fresh"}
 ALLOWED_STYLES = GRAPHIC_STYLES | {"viral", "brandly", "classic", "cinema", "podcast", "karaoke", "creator", "keyword", "minimal", "dynamic"}
 ALLOWED_FORMATS = {"9:16", "16:9", "1:1", "original"}
 ALLOWED_LANGUAGES = {"tg", "ru", "tg_ru"}
@@ -3220,8 +3222,19 @@ SFX_SPECS = {
     "click": ("aevalsrc='(random(0)-0.5)*exp(-t*160)*1.6':d=0.06:s=44100", "highpass=f=1500"),
     "riser": ("aevalsrc='(0.15+0.85*t)*(0.5*sin(2*PI*(180+1400*t*t)*t)+0.5*(random(0)-0.5))':d=0.95:s=44100",
               "lowpass=f=5500,afade=t=out:st=0.9:d=0.05"),
+    # For text: a soft tick, a marker stroke, a bright shimmer, keys, a run of letters, a bell.
+    "tick": ("aevalsrc='sin(2*PI*2300*t)*exp(-t*150)+0.3*(random(0)-0.5)*exp(-t*400)':d=0.06:s=44100", "anull"),
+    "swish": ("anoisesrc=d=0.28:c=white:a=0.8",
+              "highpass=f=1400,lowpass=f=9000,afade=t=in:st=0:d=0.10,afade=t=out:st=0.11:d=0.17"),
+    "shine": ("aevalsrc='(sin(2*PI*2093*t)+0.8*sin(2*PI*2637*t)*gt(t,0.05)+0.7*sin(2*PI*3136*t)*gt(t,0.1)"
+              "+0.5*sin(2*PI*4186*t)*gt(t,0.15))*0.35*exp(-t*5)':d=0.9:s=44100", "afade=t=in:st=0:d=0.01"),
+    "type": ("aevalsrc='(random(0)-0.5)*1.6*exp(-mod(t,0.075)*170)':d=0.45:s=44100", "highpass=f=900,lowpass=f=7000"),
+    "rattle": ("aevalsrc='sin(2*PI*(1300+1500*t)*t)*exp(-mod(t,0.05)*110)':d=0.35:s=44100", "afade=t=out:st=0.2:d=0.15"),
+    "ding": ("aevalsrc='(sin(2*PI*1568*t)+0.5*sin(2*PI*3136*t)+0.25*sin(2*PI*4704*t))*0.55*exp(-t*7)':d=0.8:s=44100",
+             "afade=t=in:st=0:d=0.004"),
 }
-SFX_BASE = {"whoosh": 0.55, "impact": 0.9, "hit": 0.7, "pop": 0.55, "click": 0.5, "riser": 0.45}
+SFX_BASE = {"whoosh": 0.9, "impact": 0.9, "hit": 0.7, "pop": 0.55, "click": 0.5, "riser": 0.45,
+            "tick": 0.6, "swish": 0.65, "shine": 0.85, "type": 1.0, "rattle": 0.45, "ding": 0.55}
 ANIM_SOUND = {
     "pop_up": "pop", "bounce": "pop", "elastic": "pop", "pop_3d": "pop", "zoom_in": "pop",
     "stretch": "pop", "liquid": "pop", "glitch": "click", "scramble": "click",
@@ -3270,7 +3283,7 @@ def plan_sound(duration, words, starts, trans_points, cards, anim_log, zoom_on, 
 
 
 def sfx_gain(level, mean_db):
-    offset = {"light": 3, "normal": 8, "strong": 12}.get(level, 8)
+    offset = {"light": 4, "normal": 10, "strong": 14}.get(level, 8)
     target = min(-3.0, (mean_db if mean_db is not None else -20.0) + offset)
     return max(0.03, min(0.9, 10 ** (target / 20.0)))
 
@@ -4329,6 +4342,7 @@ async def render_video(
     )
 
     neon_beats = []
+    reveal = studio_style.REVEALS.get(options.get("anim") or "") if studio else None
     if neon:
         report(1, "Нақшаи графика")
         neon_beats = await plan_neon(words, duration, options.get("contact", ""))
@@ -4407,7 +4421,9 @@ async def render_video(
             anim_log, bool(options.get("zoom")), brandly=(style_name == "brandly"),
         )
         if neon:
-            cues = [c for c in neon_style.sound_cues(neon_beats) if 0 <= c[0] < duration - 0.2]
+            cues = (reels_style.sound_cues(words, neon_beats, style_name, reveal, options.get("subtitles", True))
+                    if studio else neon_style.sound_cues(neon_beats))
+            cues = [c for c in cues if 0 <= c[0] < duration - 0.2]
     music_info = None
     mean_db = None
     if mood or cues:
@@ -4505,9 +4521,11 @@ async def render_video(
         studio_args = {}
         if studio:
             studio_args = {
-                "scene_class": studio_style.Studio, "style": style_name,
+                "scene_class": studio_style.Studio, "style": style_name, "reveal": reveal,
                 "raw_spans": [(c["at"], c["at"] + c.get("len", 1.9) + 0.4) for c in cards],
             }
+            if style_name in reels_style.STYLES:
+                studio_args.update(scene_class=reels_style.Reels, length=duration)
         try:
             await asyncio.to_thread(
                 neon_style.render, output_path, final_path, neon_w, neon_h, duration,

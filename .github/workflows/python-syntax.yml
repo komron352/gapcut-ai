@@ -15,4 +15,4 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile backend modules
-        run: python -m py_compile bot.py assemble.py wallet.py covers.py multi_agent.py neon_style.py studio_style.py tools/make_previews.py
+        run: python -m py_compile bot.py assemble.py wallet.py covers.py multi_agent.py neon_style.py studio_style.py reels_style.py tools/make_previews.py

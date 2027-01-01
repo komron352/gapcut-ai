@@ -127,7 +127,7 @@ async def preview(item, source, work):
         "-c:v", "libx264", "-profile:v", "main", "-preset", "veryslow", "-crf", "29", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", OUT / f"{item['id']}.mp4"])
     frame = folder / "frame.png"
-    await bot.run_command(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1.9", "-i", full,
+    await bot.run_command(["ffmpeg", "-y", "-loglevel", "error", "-ss", "3.3" if item["style"] in bot.reels_style.STYLES else "1.9", "-i", full,
                            "-frames:v", "1", "-vf", "scale=270:480", "-update", "1", frame])
     Image.open(frame).save(OUT / f"{item['id']}.webp", quality=72)
     print(item["id"], (OUT / f"{item['id']}.mp4").stat().st_size // 1024, "KB", flush=True)
@@ -142,7 +142,7 @@ async def main():
 
     async def plan(words, duration, contact=""):
         async def answer(*_):
-            return STUDIO if current["style"] in ("studio", "glow", "sale", "store") else HERO
+            return STUDIO if current["style"] in ("studio", "glow", "sale", "store", *bot.reels_style.STYLES) else HERO
         return await bot.neon_style.plan_beats(words, duration, answer, contact)
 
     bot.plan_neon = plan

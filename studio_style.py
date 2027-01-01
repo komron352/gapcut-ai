@@ -1,4 +1,4 @@
-"""GAPCUT AI "studio" edit styles: gold, studio, glow, poster, sale and store.
+"""OSONI "studio" edit styles: gold, studio, glow, poster, sale and store.
 
 They reuse the planning, speaker mask and drawing tools of neon_style.py, but every
 style has its own typography, full-screen scenes, cards and call to action.
@@ -19,6 +19,11 @@ FONTS = base.ASSETS.parent / "studio"
 STYLES = ("gold", "studio", "glow", "poster", "sale", "store")
 # These beats carry their own text, so captions and stock footage make room for them.
 TEXT_BEATS = base.BEAT_TYPES
+# Every n-th caption gets a big key word.
+RATES = {"studio": 1, "glow": 2, "gold": 3, "poster": 3, "sale": 3, "store": 2}
+# Text animations offered in the app, by the names the other styles use.
+REVEALS = {"slide_up": "rise", "pop_up": "pop", "blur_reveal": "blur", "tracking": "letters",
+           "typewriter": "type", "flash": "flash", "mask_reveal": "wipe"}
 WHITE, INK = (255, 255, 255), (18, 18, 24)
 
 # file, variation axes for a weight, fallback face for letters the font does not have
@@ -70,10 +75,13 @@ class Look:
     """Typography of one row."""
 
     def __init__(self, font, size, weight=700, color=WHITE, color2=None, glow=None, shadow=0.5,
-                 sx=1.0, sy=1.0, upper=None, lead=1.0, track=0.0):
+                 sx=1.0, sy=1.0, upper=None, lead=1.0, track=0.0, grad=None, box=None, reveal="wipe"):
         self.font, self.size, self.weight = font, size, weight
         self.color, self.color2, self.glow, self.shadow = color, color2, glow, shadow
         self.sx, self.sy, self.upper, self.lead, self.track = sx, sy, upper, lead, track
+        # grad: "h" or "v" runs from color to color2; box: colour of the plate behind the row;
+        # reveal: how the words come out, see Studio.draw_row
+        self.grad, self.box, self.reveal = grad, box, reveal
 
     def case(self, text):
         if self.upper is None:
@@ -94,7 +102,7 @@ class Look:
 
 
 @lru_cache(maxsize=160)
-def _row_sprite(text, size, name, weight, color, color2, glow, shadow, sx, sy, track):
+def _row_sprite(text, size, name, weight, color, color2, glow, shadow, sx, sy, track, grad=None):
     font = face(name, size, weight)
     pad = int(size * (0.75 if glow else 0.42)) + 3
     width = int(font.getlength(text) + track * size * len(text)) + 4
@@ -123,7 +131,12 @@ def _row_sprite(text, size, name, weight, color, color2, glow, shadow, sx, sy, t
         # A soft diagonal sheen, close to metal or satin.
         h, w = front.shape
         y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-        k = 0.5 + 0.5 * np.cos((x / max(h, 1) * 1.1 + y / max(h, 1) * 2.4) * 2.2)
+        if grad == "h":
+            k = np.clip((x - pad * sx) / max(1, w - 2 * pad * sx), 0, 1)
+        elif grad == "v":
+            k = np.clip((y / h - 0.3) / 0.4, 0, 1)
+        else:
+            k = 0.5 + 0.5 * np.cos((x / max(h, 1) * 1.1 + y / max(h, 1) * 2.4) * 2.2)
         top = top + (np.asarray(color2, np.float32) - top) * k[..., None]
     alpha = front + back * (1 - front)
     rgb = top * front[..., None] + np.asarray(tint, np.float32) * (back * (1 - front))[..., None]
@@ -136,7 +149,41 @@ def _row_sprite(text, size, name, weight, color, color2, glow, shadow, sx, sy, t
 def row_sprite(text, look, size):
     name, factor = look.resolved(text)
     return _row_sprite(text, int(size * factor), name, look.weight, look.color, look.color2,
-                       look.glow, look.shadow, look.sx, look.sy, look.track)
+                       look.glow, look.shadow, look.sx, look.sy, look.track, look.grad)
+
+
+def piece(sprite, a, b):
+    """Columns a..b of a sprite, without copying."""
+    part = Sprite.__new__(Sprite)
+    part.rgb, part.a = sprite.rgb[:, a:b], sprite.a[:, a:b]
+    part.h, part.w = part.a.shape
+    return part
+
+
+@lru_cache(maxsize=48)
+def _soft_row(text, look_key, size, radius, light):
+    """The row out of focus; light: a bloom in a bright tone instead of the real colours."""
+    sprite = row_sprite(text, _LOOKS_BY_ID[look_key], size)
+    solid = (sprite.a * 255).astype(np.uint8)
+    blurred = np.asarray(Image.fromarray(solid).filter(ImageFilter.GaussianBlur(radius)), np.float32) / 255
+    copy = Sprite.__new__(Sprite)
+    copy.w, copy.h = sprite.w, sprite.h
+    if light:
+        copy.rgb = np.broadcast_to(np.float32(light), sprite.rgb.shape)
+        copy.a = np.clip(blurred * 1.5, 0, 1)
+    else:
+        color = Image.fromarray((sprite.rgb * sprite.a[..., None]).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))
+        copy.rgb = np.asarray(color, np.float32) / np.maximum(blurred, 0.02)[..., None]
+        copy.a = blurred
+    return copy
+
+
+_LOOKS_BY_ID = {}
+
+
+def soft_row(text, look, size, radius, light=None):
+    _LOOKS_BY_ID[id(look)] = look
+    return _soft_row(text, id(look), size, max(1, int(radius)), light)
 
 
 class Row:
@@ -312,15 +359,41 @@ def adapt(beats, style):
     return kept
 
 
+def phrase_groups(words, beats):
+    """Captions between the beats, up to five words each."""
+    blocked = [(b["start"], b["end"]) for b in beats]
+    free, groups = [], []
+    for word in words:
+        middle = (word["start"] + word["end"]) / 2
+        if any(a <= middle < b for a, b in blocked):
+            if free:
+                groups.append(free)
+                free = []
+        else:
+            free.append(word)
+    if free:
+        groups.append(free)
+    result = []
+    for group in groups:
+        for a, b in base.split_groups(group, 5):
+            part = group[a:b + 1]
+            result.append({"words": part, "start": part[0]["start"] - 0.04, "end": part[-1]["end"] + 0.5})
+    # A lone "аст" or "ва" left over between two beats only distracts.
+    result = [r for r in result if len(r["words"]) > 1 or (
+        len(base._bare(r["words"][0]["word"])) > 3 and r["words"][0]["word"].lower() not in base.SMALL_WORDS)]
+    return result
+
+
 # =========================================================
 # COMPOSITOR
 # =========================================================
 
 class Studio(base.Neon):
     def __init__(self, width, height, words, beats, accent, captions=True, text_scale=1.0,
-                 style="gold", raw_spans=()):
+                 style="gold", raw_spans=(), reveal=None):
         super().__init__(width, height, words, beats, accent, False, text_scale)
         self.style, self.raw_spans = style, raw_spans
+        self.reveal = reveal  # chosen by the user; otherwise every row has its own
         self.k = self.u * text_scale
         self.looks = self._looks()
         self.phrases = self._phrases() if captions else []
@@ -396,25 +469,7 @@ class Studio(base.Neon):
     def _phrases(self):
         """Captions as short composed blocks between the beats."""
         blocked = [(b["start"], b["end"]) for b in self.beats]
-        free, groups = [], []
-        for word in self.words:
-            middle = (word["start"] + word["end"]) / 2
-            if any(a <= middle < b for a, b in blocked):
-                if free:
-                    groups.append(free)
-                    free = []
-            else:
-                free.append(word)
-        if free:
-            groups.append(free)
-        result = []
-        for group in groups:
-            for a, b in base.split_groups(group, 5):
-                part = group[a:b + 1]
-                result.append({"words": part, "start": part[0]["start"] - 0.04, "end": part[-1]["end"] + 0.5})
-        # A lone "аст" or "ва" left over between two beats only distracts.
-        result = [r for r in result if len(r["words"]) > 1 or (
-            len(base._bare(r["words"][0]["word"])) > 3 and r["words"][0]["word"].lower() not in base.SMALL_WORDS)]
+        result = phrase_groups(self.words, self.beats)
         for i, item in enumerate(result):
             if i + 1 < len(result):
                 item["end"] = min(item["end"], result[i + 1]["start"])
@@ -430,7 +485,7 @@ class Studio(base.Neon):
         pairs = [p for p in pairs if p[0]]
         if not pairs:
             return []
-        rate = {"studio": 1, "glow": 2, "gold": 3, "poster": 3, "sale": 3, "store": 2}[self.style]
+        rate = RATES[self.style]
         if number % rate or len(words) < 2 or len(pairs) != len(words):
             return [Row(pairs, looks["small"])]
         key, last = base._key_range(words, 0, len(words) - 1, 14)
@@ -487,7 +542,6 @@ class Studio(base.Neon):
         if top is not None:
             y = max(y, top)  # stay below the chin
         y = min(max(y, 0.03 * self.h), max(0.03 * self.h, 0.95 * self.h - total))
-        u = self.u
         for row in fitted:
             size, height = row.size, row.height()
             local = t - row.words[0][1]
@@ -499,10 +553,78 @@ class Studio(base.Neon):
                 else:
                     edge = max(0.0, self.w * 0.48 - span / 2)
                     x = cx + min(edge, max(-edge, row.dx))
-                weight, slide = self._reveal(row, sprite, t)
-                blit(frame, sprite, x, y + height / 2 + slide * u, opacity, weight=weight, keep=keep)
+                self.draw_row(frame, row, sprite, x, y + height / 2, t, opacity, keep)
             y += height
         return total
+
+    def draw_row(self, frame, row, sprite, x, y, t, opacity, keep):
+        """One row; the newest words are still on their way in."""
+        u, look, size = self.u, row.look, row.size
+        first, last = row.words[0][1], row.words[-1][1]
+        if look.box:
+            span = sprite.w - 2 * sprite.pad
+            plate = box_sprite(int(span + size * 0.5), int(size * look.sy * 1.16), int(size * 0.16), (*look.box, 255))
+            p = ease((t - first) / 0.26)
+            columns = np.clip((p * 1.1 - np.linspace(0, 1, plate.w, dtype=np.float32)) * plate.w / 8, 0, 1)
+            blit(frame, plate, x, y, opacity, weight=None if p >= 1 else columns, keep=keep)
+        mode = self.reveal or look.reveal
+        length = {"letters": 0.45, "type": 0.05, "flash": 0.5, "pop": 0.3, "blur": 0.32}.get(mode, 0.26)
+        letters = len(row.text)
+        if mode == "wipe" or t - last > length + (0.045 * letters if mode == "type" else 0.05):
+            weight, slide = self._reveal(row, sprite, t) if mode == "wipe" else (None, 0.0)
+            return blit(frame, sprite, x, y + slide * u, opacity, weight=weight, keep=keep)
+        key, left = ("edges", id(row)), x - sprite.w / 2
+        if key not in self.cache:
+            self.cache[key] = self._edges(row, sprite, mode in ("letters", "type"))
+            self.cache[("row", id(row))] = row
+        for a, b, at, number, place in self.cache[key]:
+            local = t - at
+            if local <= 0 or b - a < 1:
+                continue
+            p, cx = ease(local / length), left + (a + b) / 2
+            if mode == "type":
+                if local >= number * 0.045:
+                    blit(frame, piece(sprite, a, b), cx, y, opacity, keep=keep)
+            elif mode == "letters":
+                spread = (1 - p) * 0.55 * size
+                room = max(0.0, self.w * 0.49 - sprite.w / 2 + sprite.pad)
+                spread = min(spread, 2 * room / max(1, letters))
+                blit(frame, piece(sprite, a, b), cx + place * spread, y, opacity * p, keep=keep)
+            elif mode == "pop":
+                blit(frame, piece(sprite, a, b), cx, y, opacity * min(1, p * 1.5), 0.55 + 0.45 * overshoot(local / length), keep=keep)
+            elif mode == "blur":
+                shift, sharp = (1 - p) * size * 0.55, ease((local - length * 0.3) / (length * 0.7))
+                if sharp < 1:
+                    haze = soft_row(row.text, look, size, size * 0.11)
+                    blit(frame, piece(haze, a, b), cx + shift, y, opacity * p * (1 - sharp), keep=keep)
+                blit(frame, piece(sprite, a, b), cx + shift, y, opacity * sharp, keep=keep)
+            elif mode == "flash":
+                heat = 1 - ease(local / length)
+                blit(frame, piece(sprite, a, b), cx, y, opacity * min(1, local / 0.1), keep=keep)
+                tone = mix(look.color, WHITE, 0.75)
+                blit(frame, piece(soft_row(row.text, look, size, size * 0.1, tone), a, b), cx, y, opacity * heat, keep=keep)
+            else:  # rise
+                blit(frame, piece(sprite, a, b), cx, y + (1 - p) * size * 0.38, opacity * p, keep=keep)
+
+    def _edges(self, row, sprite, letters):
+        """Columns of every word (or letter): start, end, time, number inside the word, place from the centre."""
+        result, done, size = [], "", row.size
+        count = len(row.text)
+        for i, (word, at) in enumerate(row.words):
+            if done:
+                done += " "
+            for n, part in enumerate(word if letters else [word]):
+                a = sprite.pad + row.look.width(done, size) if done else 0
+                place = len(done) + len(part) / 2 - count / 2
+                done += part
+                last = len(done) == count
+                b = sprite.w if last else sprite.pad + row.look.width(done, size)
+                if not letters and not last:
+                    b += row.look.width(" ", size) / 2
+                if not letters and i:
+                    a -= row.look.width(" ", size) / 2
+                result.append((max(0, int(a)), min(sprite.w, int(b)), at, n, place))
+        return result
 
     def _reveal(self, row, sprite, t):
         full = row.look.width(row.text, row.size)
@@ -1127,5 +1249,6 @@ def refine(frame, alpha, radius=3, eps=6e-4):
 
 
 def clear_caches():
-    for cached in (_row_sprite, box_sprite, label_sprite, tinted_icon):
+    _LOOKS_BY_ID.clear()
+    for cached in (_row_sprite, _soft_row, box_sprite, label_sprite, tinted_icon):
         cached.cache_clear()
