@@ -307,7 +307,7 @@ def clean_beats(raw, words, duration):
                 k, last = _key_range(part, 0, len(part) - 1)
                 title = _join(part[k:last + 1]).strip(" ,.!?")
             if not sub:
-                low = title.lower()
+                low = title.lower().split()[0]
                 stop = next((i for i, w in enumerate(part) if i and low in w["word"].lower()), len(part))
                 sub = _trim(_join(part[:stop]), 38)
             beat.update(big=title, lead="" if sub.lower() == title.lower() else sub)
