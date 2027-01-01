@@ -50,3 +50,9 @@ Environment variables:
 
 Bundled in `assets/neon`: Inter font (SIL OFL, see `Inter-OFL.txt`) and Google's MediaPipe
 `selfie_segmenter.tflite` (Apache 2.0).
+
+## Style gallery
+
+The editor shows the templates from `web/styles.js` with looping previews. To add a template, append an entry
+there and run `python tools/make_previews.py <id>`; the preview is made by the bot's own renderer. Pass
+`--source clip.mp4` to use real footage (with a soundtrack) instead of the drawn speaker.
