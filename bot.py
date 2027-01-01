@@ -51,6 +51,7 @@ from urllib.parse import parse_qsl, quote, urlparse
 
 import httpx
 import assemble
+import transitions
 import wallet as tokens
 from multi_agent import run_multi_agent_pipeline
 import uvicorn
@@ -103,7 +104,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.2.1"
+VERSION = "3.3.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -2374,7 +2375,7 @@ def plan_transitions(words, duration, mode, cut_points, scenes=None):
                 chosen[-1] = (moment, origin)
             continue
         chosen.append((moment, origin))
-    chosen = chosen[:14]
+    chosen = transitions.even(chosen, 14)
 
     out = []
     auto_kinds = ("zoom", "whip", "swipe", "motion", "flash", "blur", "glitch")
@@ -3235,8 +3236,8 @@ SFX_SPECS = {
     "ding": ("aevalsrc='(sin(2*PI*1568*t)+0.5*sin(2*PI*3136*t)+0.25*sin(2*PI*4704*t))*0.55*exp(-t*7)':d=0.8:s=44100",
              "afade=t=in:st=0:d=0.004"),
 }
-SFX_BASE = {"whoosh": 0.9, "impact": 0.9, "hit": 0.7, "pop": 0.55, "click": 0.5, "riser": 0.45,
-            "tick": 0.6, "swish": 0.65, "shine": 0.85, "type": 1.0, "rattle": 0.45, "ding": 0.55}
+SFX_BASE = {"whoosh": 1.5, "impact": 0.9, "hit": 0.7, "pop": 0.75, "click": 0.9, "riser": 0.45,
+            "tick": 0.6, "swish": 0.65, "shine": 0.85, "type": 1.6, "rattle": 0.6, "ding": 0.55}
 ANIM_SOUND = {
     "pop_up": "pop", "bounce": "pop", "elastic": "pop", "pop_3d": "pop", "zoom_in": "pop",
     "stretch": "pop", "liquid": "pop", "glitch": "click", "scramble": "click",
@@ -3281,7 +3282,7 @@ def plan_sound(duration, words, starts, trans_points, cards, anim_log, zoom_on, 
             if all(abs(moment - other) >= 0.45 for other, _, _ in cues):
                 cues.append((moment, kind, strength))
     cues.sort()
-    return cues[:24]
+    return transitions.even(cues, max(24, int(duration)))
 
 
 def sfx_gain(level, mean_db):
@@ -3306,6 +3307,9 @@ async def measure_voice_level(path, work_dir):
 async def make_sfx_files(kinds, work_dir):
     files = {}
     for kind in kinds:
+        if kind in transitions.CLIPS:  # has its own recorded sound
+            files[kind] = str(transitions.ASSETS / f"{kind}.mp4")
+            continue
         source, chain = SFX_SPECS[kind]
         path = Path(work_dir).resolve() / f"sfx_{kind}.wav"
         await run_command(
@@ -3836,7 +3840,7 @@ def build_audio_graph(cues, kind_inputs, audio_src, gain, music=None):
         slot = used[kind]
         used[kind] += 1
         ms = int(moment * 1000)
-        volume = gain * SFX_BASE[kind] * strength
+        volume = gain * SFX_BASE.get(kind, 3.0) * strength
         parts.append(f"[{kind}{slot}]adelay={ms}|{ms},volume={volume:.4f}[d{number}]")
         mix += f"[d{number}]"
         inputs += 1
@@ -4200,6 +4204,10 @@ def build_graph(words, base_filter, width, height, duration, options, ass_name,
         )
         label = new_label
 
+    if options.get("overlay"):
+        graph.append(transitions.graph(label, "burned", options["overlay"], width, height))
+        label = "burned"
+
     if options.get("subtitles", True):
         graph.append(f"[{label}]ass={ass_name}{fonts_option}[vout]")
     else:
@@ -4342,6 +4350,10 @@ async def render_video(
             words, duration, options.get("trans", "off"), cut_points, scenes_final or None
         ),
     )
+    # Film burns and light leaks: always where two clips meet, then along the rest of the video.
+    joins = [plan["remap"](t) for t in options.get("joins") or []] if segments else list(options.get("joins") or [])
+    real_cuts = [plan["remap"](t) for t in options.get("cut_times") or []] if segments else list(
+        options.get("cut_times") or [])
 
     neon_beats = []
     reveal = studio_style.REVEALS.get(options.get("anim") or "") if studio else None
@@ -4355,6 +4367,9 @@ async def render_video(
             options.get("cards") or [], neon_beats, text_beats, duration
         )
         options = dict(options, fx=False, trans_points=[], zoom_amount=0.05, cards=cards)
+    overlays = transitions.plan(
+        words, duration, options.get("trans") or "off", joins, real_cuts, neon_beats)
+    logger.info("Transitions: %s", overlays)
 
     mood = None
     music_setting = options.get("music") or "off"
@@ -4408,6 +4423,15 @@ async def render_video(
         else:
             extra_inputs += ["-loop", "1", "-framerate", "30", "-t", span, "-i", card["file"]]
 
+    if not neon:
+        # The graphic styles get them in the second pass, over the graphics.
+        if overlays:
+            track = work_dir / "transitions.mp4"
+            await asyncio.to_thread(transitions.write_track, overlays, track, duration, width, height, 24)
+            extra_inputs += ["-i", str(track)]
+        options = dict(options, overlay=1 + len(card_inputs) if overlays else None, trans_points=[
+            (t, k) for t, k in options.get("trans_points") or []
+            if all(abs(t - start) > 2 for start, _ in overlays)])
     graph, starts = build_graph(
         words, base_filter, width, height, duration, dict(options, subtitles=draw_ass), ass_name,
         fonts_option, card_inputs, segments,
@@ -4426,6 +4450,7 @@ async def render_video(
             cues = (reels_style.sound_cues(words, neon_beats, style_name, reveal, options.get("subtitles", True))
                     if studio else neon_style.sound_cues(neon_beats))
             cues = [c for c in cues if 0 <= c[0] < duration - 0.2]
+        cues = sorted(cues + transitions.sound_cues(overlays))
     music_info = None
     mean_db = None
     if mood or cues:
@@ -4441,11 +4466,12 @@ async def render_video(
     if cues or music_info:
         files = await make_sfx_files(sorted({kind for _, kind, _ in cues}), work_dir) if cues else {}
         kind_inputs = {}
+        first_sound = 1 + len(card_inputs) + (1 if overlays and not neon else 0)
         for kind, path in files.items():
-            kind_inputs[kind] = 1 + len(card_inputs) + len(kind_inputs)
+            kind_inputs[kind] = first_sound + len(kind_inputs)
             extra_inputs += ["-i", path]
         if music_info:
-            music_info["index"] = 1 + len(card_inputs) + len(kind_inputs)
+            music_info["index"] = first_sound + len(kind_inputs)
             extra_inputs += ["-i", music_info["file"]]
         graph += ";" + build_audio_graph(
             cues, kind_inputs, audio_src, sfx_gain(level, mean_db), music_info
@@ -4532,7 +4558,7 @@ async def render_video(
             await asyncio.to_thread(
                 neon_style.render, output_path, final_path, neon_w, neon_h, duration,
                 words, neon_beats,
-                accent=options.get("accent"),
+                accent=options.get("accent"), points=overlays,
                 captions=options.get("subtitles", True),
                 text_scale={"s": 0.85, "m": 1.0, "l": 1.15}.get(options.get("size", "m"), 1.0),
                 preset=FFMPEG_PRESET,
@@ -4618,7 +4644,7 @@ def clean_options(accent, size, position, subtitles, zoom="1", fx="1", sfx="1",
         "music_level": music_level if music_level in MUSIC_LEVEL_DB else "normal",
         "music_sync": str(music_sync).strip().lower() not in ("0", "false", "off"),
         "sound": sound if sound in ("off", "light", "normal", "strong") else "",
-        "trans": trans if trans in TRANSITION_KINDS or trans == "auto" else "off",
+        "trans": trans if trans in TRANSITION_KINDS or trans in transitions.MODES else "off",
     }
 
 
@@ -4743,7 +4769,12 @@ async def assemble_takes(job, words, report):
     info, duration = await get_video_info(joined)
     for take in takes:  # the originals are not needed any more; free the small disk
         Path(take["path"]).unlink(missing_ok=True)
-    touch(job, input=joined, info=info, duration=duration, assembled={
+    ends, cursor = [], 0.0
+    for start, end in segments:
+        cursor += end - start
+        ends.append((cursor, assemble.clip_at((start + end) / 2, lengths)))
+    joins = [moment for (moment, clip), (_, following) in zip(ends, ends[1:]) if clip != following]
+    touch(job, input=joined, info=info, duration=duration, joins=joins, assembled={
         "clips": len(takes), "removed": len(removed), "shortened": shortened,
         "before": round(sum(lengths), 1), "after": round(duration, 1),
     })
@@ -4891,7 +4922,7 @@ async def run_transcribe_job(job):
             cuts = await detect_visual_cuts(job["input"], work_dir, job["duration"])
             job["scenes"] = merge_visual_cuts(analysis["scenes"], cuts)
             job["topic"] = analysis["topic"]
-            job["visual_cuts"] = len(cuts)
+            job["visual_cuts"], job["cut_times"] = len(cuts), cuts
             job["color"] = await analyze_color(job["input"], work_dir, job["duration"])
             job["music_mood"] = await choose_mood(words, job["topic"], job["duration"])
             job["cover"] = await prepare_cover(
@@ -5019,6 +5050,7 @@ async def run_render_job(job, style, video_format, lines, options):
                 words = lines_to_words(lines, job["duration"])
             else:
                 words = job["words"]
+            options = dict(options, joins=job.get("joins"), cut_times=job.get("cut_times"))
 
             output_path = job["dir"] / "gapcut_ai.mp4"
             if output_path.exists():

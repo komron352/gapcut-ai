@@ -20,6 +20,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+import transitions
+
 logger = logging.getLogger("gapcut.neon")
 
 ASSETS = Path(__file__).resolve().parent / "assets" / "neon"
@@ -211,14 +213,14 @@ def _cta_big(words):
     return ""
 
 
-def rule_beats(words, duration):
+def rule_beats(words, duration, closing=True):
     """Used when no LLM is configured or its answer is unusable."""
     groups = split_groups(words)
     beats, used = [], []
     last_stat = -99.0
     cycle = ("pill", "hero", "side", "", "pill", "punch", "window", "")
     step = 0
-    cta_word = _first_cta(words)
+    cta_word = _first_cta(words) if closing else None
     for number, (a, b) in enumerate(groups):
         if cta_word is not None and b >= cta_word:
             # "Барои дохил шудан | ба курс WhatsApp": take the start of the sentence too.
@@ -371,6 +373,23 @@ def clean_beats(raw, words, duration):
     return result
 
 
+def fill_gaps(beats, words, duration, longest=4.0):
+    """Graphics from the first second to the last: add simple ones where nothing is planned."""
+    spare = clean_beats(rule_beats(words, duration, closing=False), words, duration)
+    result = list(beats)
+    for beat in spare:
+        if beat["type"] in ("search", "cta", "side"):
+            continue
+        before = max([b["end"] for b in result if b["start"] <= beat["start"]], default=0.0)
+        after = min([b["start"] for b in result if b["start"] > beat["start"]], default=duration)
+        if after - before <= longest or beat["start"] < before + 0.8 or beat["end"] > after - 0.5:
+            continue
+        if beat["type"] == "stat" and any(b["type"] == "stat" and abs(b["start"] - beat["start"]) < 8 for b in result):
+            continue
+        result.append(beat)
+    return sorted(result, key=lambda b: b["start"])
+
+
 def _with_contact(beats, contact, duration):
     """The user entered a contact but no call to action was recognised: show it at the end."""
     start = duration - 2.8
@@ -404,6 +423,7 @@ async def plan_beats(words, duration, ask_llm=None, contact=""):
     if len(beats) < max(2, duration / 12):
         source = "rules"
         beats = clean_beats(rule_beats(words, duration), words, duration)
+    beats = fill_gaps(beats, words, duration)
     for beat in beats:
         if beat["type"] == "cta":
             beat["contact"] = _trim(contact, 28) or find_contact(words)
@@ -429,7 +449,7 @@ def sound_cues(beats):
             cues += [(start, "whoosh", 1.0), (start + 0.45, "pop", 0.8)]
         else:
             cues.append((start, "pop", 0.8))
-    return sorted(cues)[:30]
+    return sorted(cues)
 
 
 # =========================================================
@@ -1106,10 +1126,12 @@ def output_size(width, height, long_edge):
 
 
 def render(base, output, width, height, duration, words, beats, accent=None, captions=True,
-           text_scale=1.0, preset="ultrafast", crf=23, progress=None, timeout=1500, scene_class=None, **extra):
+           text_scale=1.0, preset="ultrafast", crf=23, progress=None, timeout=1500, scene_class=None,
+           points=(), **extra):
     """Blocking; run it in a thread. base already has the final cut, grade and audio."""
     scene = (scene_class or Neon)(width, height, words, beats, (accent or DEFAULT_ACCENT).lstrip("#"),
                                   captions, text_scale, **extra)
+    overlay = transitions.Overlay(points, width, height, FPS)
     size = width * height * 3
     quiet = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1",
              "-filter_threads", "1"]
@@ -1138,7 +1160,7 @@ def render(base, output, width, height, duration, words, beats, accent=None, cap
                 if time.monotonic() > deadline:
                     raise TimeoutError("Neon render timed out")
                 frame = np.frombuffer(data, np.uint8).reshape(height, width, 3).copy()
-                frame = scene.draw(frame, number / FPS)
+                frame = overlay.apply(scene.draw(frame, number / FPS), number / FPS)
                 writer.stdin.write(frame.tobytes())
                 number += 1
                 if progress and number % FPS == 0:
