@@ -79,6 +79,12 @@ except ImportError:
     Image = ImageDraw = ImageFont = None
 
 
+try:
+    import neon_style
+except ImportError:  # the Neon Glass style needs numpy and Pillow
+    neon_style = None
+
+
 # =========================================================
 # CONFIG
 # =========================================================
@@ -147,12 +153,14 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
 LLM_MODEL = os.getenv("LLM_MODEL", os.getenv("KEYWORD_MODEL", "auto")).strip() or "auto"
 LLM_CHAT_URL = f"{LLM_BASE_URL}/chat/completions" if LLM_BASE_URL else ""
 FFMPEG_PRESET = os.getenv("FFMPEG_PRESET", "ultrafast").strip() or "ultrafast"
+# Output size of the Neon Glass style. Use 960 on a very small server.
+NEON_LONG_EDGE = max(640, min(1920, int(os.getenv("NEON_LONG_EDGE", "1280"))))
 
 BASE_DIR = Path(tempfile.gettempdir()) / "gapcut_ai"
 FONTS_DIR = Path(os.getenv("FONTS_DIR", str(Path(__file__).resolve().parent / "fonts")))
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".flv", ".wmv", ".3gp", ".3g2", ".mpeg", ".mpg", ".ts", ".mts", ".m2ts", ".vob", ".ogv", ".mxf", ".asf", ".f4v"}
-ALLOWED_STYLES = {"viral", "brandly", "classic", "cinema", "podcast", "karaoke", "creator", "keyword", "minimal", "dynamic"}
+ALLOWED_STYLES = {"neon", "viral", "brandly", "classic", "cinema", "podcast", "karaoke", "creator", "keyword", "minimal", "dynamic"}
 ALLOWED_FORMATS = {"9:16", "16:9", "1:1", "original"}
 ALLOWED_LANGUAGES = {"tg", "ru", "tg_ru"}
 LANGUAGE_ALIASES = {"both": "tg_ru", "tg+ru": "tg_ru", "tg-ru": "tg_ru"}
@@ -3797,7 +3805,7 @@ def build_graph(words, base_filter, width, height, duration, options, ass_name,
         starts = [snap_beat(moment, options["beat_bpm"]) for moment in starts]
 
     cam_kind = options.get("camera_eff") or ("dynamic" if options.get("zoom") else "off")
-    zoom = zoom_expression(starts) if cam_kind == "dynamic" else None
+    zoom = zoom_expression(starts, options.get("zoom_amount", 0.12)) if cam_kind == "dynamic" else None
     c_zoom, c_sx, c_sy = camera_terms(
         cam_kind, options.get("scenes_final") or [], duration, width, height
     )
@@ -3908,6 +3916,16 @@ def build_graph(words, base_filter, width, height, duration, options, ass_name,
     return ";".join(graph), starts
 
 
+async def plan_neon(words, duration, contact=""):
+    """Graphics for the Neon Glass style: LLM when configured, rules otherwise."""
+    if not (KEYWORDS_LLM and LLM_API_KEY and LLM_CHAT_URL):
+        return await neon_style.plan_beats(words, duration, None, contact)
+    async with httpx.AsyncClient(timeout=60) as client:
+        return await neon_style.plan_beats(
+            words, duration, lambda system, user: llm_json(client, system, user), contact
+        )
+
+
 async def render_video(
     input_path, output_path, work_dir, words, style_name, video_format,
     info, duration, report, options=None,
@@ -3928,6 +3946,12 @@ async def render_video(
     _, _, display_width, display_height = probe_summary(info)
     width, height = get_output_size(video_format, display_width, display_height)
 
+    neon = style_name == "neon" and neon_style is not None
+    final_path = output_path
+    if neon:
+        # First pass: cut, grade, camera and sound. Graphics are added in a second pass.
+        output_path = work_dir / "neon_base.mp4"
+
     # Render from a low-memory proxy instead of decoding the original camera file
     # throughout the complex subtitle/B-roll filter graph. Preserve aspect ratio,
     # cap the long edge at 960 px, and normalize to 24 fps.
@@ -3939,7 +3963,7 @@ async def render_video(
         "ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "error",
         "-i", str(input_path),
         "-map", "0:v:0", "-map", "0:a:0?",
-        "-vf", f"scale={proxy_width}:{proxy_height}:flags=bilinear,setsar=1,fps=24",
+        "-vf", f"{get_video_filter(video_format, proxy_width, proxy_height)},fps=24",
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "29",
         "-pix_fmt", "yuv420p", "-threads", "1",
         "-c:a", "aac", "-b:a", "96k", "-ac", "2",
@@ -3988,11 +4012,29 @@ async def render_video(
         camera_eff=camera if camera in ("auto", "zoom_in", "zoom_out", "push", "shake", "dynamic", "off") else "",
         scene_marks=([sc["start"] for sc in scenes_final[1:] if sc.get("importance", 0.5) >= 0.8]
                      if scenes_final else None),
-        grade_filter=grade_filter(options.get("color"), options.get("grade", "off")),
+        # Neon Glass keeps natural colours: the strong "cinematic" look crushes skin tones.
+        grade_filter=(
+            grade_filter(options.get("color"), "auto", 0.35)
+            if neon and options.get("grade") == "cinematic"
+            else grade_filter(options.get("color"), options.get("grade", "off"))
+        ),
         trans_points=plan_transitions(
             words, duration, options.get("trans", "off"), cut_points, scenes_final or None
         ),
     )
+
+    neon_beats = []
+    if neon:
+        report(1, "Нақшаи графика")
+        neon_beats = await plan_neon(words, duration, options.get("contact", ""))
+        # Full-screen graphics and stock footage must not fight for the same moment.
+        busy = [(b["start"] - 0.2, b["end"] + 0.2) for b in neon_beats
+                if b["type"] in neon_style.TEXT_BEATS]
+        options = dict(
+            options, fx=False, trans_points=[], zoom_amount=0.05,
+            cards=[c for c in options.get("cards") or []
+                   if not any(a < c["at"] + c.get("len", 1.9) and c["at"] < b for a, b in busy)],
+        )
 
     mood = None
     music_setting = options.get("music") or "off"
@@ -4016,7 +4058,8 @@ async def render_video(
     ass_name = "captions.ass"
     base_filter = get_video_filter(video_format, width, height)
     anim_log = []
-    if options.get("subtitles", True):
+    draw_ass = options.get("subtitles", True) and not neon
+    if draw_ass:
         build_ass(
             words, style_name, width, height, Path(work_dir) / ass_name,
             accent=options.get("accent"),
@@ -4046,7 +4089,7 @@ async def render_video(
             extra_inputs += ["-loop", "1", "-framerate", "30", "-t", span, "-i", card["file"]]
 
     graph, starts = build_graph(
-        words, base_filter, width, height, duration, options, ass_name,
+        words, base_filter, width, height, duration, dict(options, subtitles=draw_ass), ass_name,
         fonts_option, card_inputs, segments,
     )
 
@@ -4059,6 +4102,8 @@ async def render_video(
             duration, words, starts, options.get("trans_points") or [], cards,
             anim_log, bool(options.get("zoom")), brandly=(style_name == "brandly"),
         )
+        if neon:
+            cues = [c for c in neon_style.sound_cues(neon_beats) if 0 <= c[0] < duration - 0.2]
     music_info = None
     mean_db = None
     if mood or cues:
@@ -4098,7 +4143,7 @@ async def render_video(
         "-t", f"{min(float(MAX_DURATION), duration):.3f}",
         "-filter_complex", graph,
         "-map", "[vout]", *audio_map,
-        "-c:v", "libx264", "-preset", FFMPEG_PRESET, "-crf", "27",
+        "-c:v", "libx264", "-preset", FFMPEG_PRESET, "-crf", "21" if neon else "27",
         "-threads", "1",
         "-c:a", "aac", "-b:a", "128k", "-ac", "2",
         "-pix_fmt", "yuv420p",
@@ -4129,7 +4174,7 @@ async def render_video(
                     except ValueError:
                         continue
                     ratio = min(0.99, seconds / max(duration, 0.1))
-                    report(int(ratio * 100), "Монтируем видео")
+                    report(int(ratio * (50 if neon else 100)), "Монтируем видео")
             await process.wait()
 
         try:
@@ -4150,6 +4195,25 @@ async def render_video(
     if process.returncode != 0:
         logger.error("Render failed: %s", error_text[-3000:])
         raise UserError("Ошибка FFmpeg при монтаже. Попробуйте другой файл.", 500)
+
+    if neon:
+        neon_w, neon_h = neon_style.output_size(width, height, NEON_LONG_EDGE)
+        try:
+            await asyncio.to_thread(
+                neon_style.render, output_path, final_path, neon_w, neon_h, duration,
+                words, neon_beats,
+                accent=options.get("accent"),
+                captions=options.get("subtitles", True),
+                text_scale={"s": 0.85, "m": 1.0, "l": 1.15}.get(options.get("size", "m"), 1.0),
+                preset=FFMPEG_PRESET,
+                progress=lambda ratio: report(50 + int(ratio * 49), "Графикаи Neon Glass"),
+            )
+        except RuntimeError as error:
+            logger.error("%s", error)
+            raise UserError("Ошибка при создании графики. Попробуйте другой стиль.", 500)
+        finally:
+            Path(output_path).unlink(missing_ok=True)
+        output_path = final_path
 
     output = Path(output_path)
     if not output.exists() or output.stat().st_size < 1000:
@@ -4191,7 +4255,8 @@ def clean_format(video_format):
 def clean_options(accent, size, position, subtitles, zoom="1", fx="1", sfx="1",
                   font="", font2="", fontmix="0", cut="off", keys="1",
                   anim="", anim_out="", trans="off", broll="auto", sound="",
-                  camera="", grade="off", music="", music_level="normal", music_sync="1"):
+                  camera="", grade="off", music="", music_level="normal", music_sync="1",
+                  contact=""):
     accent = (accent or "").strip().lstrip("#").upper()
     if accent and not re.fullmatch(r"[0-9A-F]{6}", accent):
         raise HTTPException(status_code=400, detail="Неверный цвет.")
@@ -4200,6 +4265,7 @@ def clean_options(accent, size, position, subtitles, zoom="1", fx="1", sfx="1",
     if size not in ("s", "m", "l") or position not in ("auto", "top", "center"):
         raise HTTPException(status_code=400, detail="Неверные параметры субтитров.")
     return {
+        "contact": re.sub(r"[^\w\s@+().:/-]", "", str(contact or "")).strip()[:28],
         "accent": accent or None,
         "size": size,
         "position": position,
@@ -5312,7 +5378,7 @@ async def create_job(
             cfg.get("broll", "auto"), cfg.get("sound", "normal"),
             cfg.get("camera", "auto"), cfg.get("grade", "auto"),
             cfg.get("music", "auto"), cfg.get("music_level", "low"),
-            cfg.get("music_sync", "1"),
+            cfg.get("music_sync", "1"), cfg.get("contact", ""),
         )
     except (ValueError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=400, detail="Неверные настройки монтажа.")
@@ -5435,6 +5501,7 @@ async def start_render(
     music: str = Form(""),
     music_level: str = Form("normal"),
     music_sync: str = Form("1"),
+    contact: str = Form(""),
     init_data: str = Form(""),
     x_init_data: str = Header(default=""),
 ):
@@ -5443,7 +5510,7 @@ async def start_render(
     options = clean_options(
         accent, size, position, subtitles, zoom, fx, sfx, font, font2, fontmix,
         cut, keys, anim, anim_out, trans, broll, sound, camera, grade,
-        music, music_level, music_sync,
+        music, music_level, music_sync, contact,
     )
     options["music_mood"] = job.get("music_mood")
     options["scenes"] = job.get("scenes", [])
