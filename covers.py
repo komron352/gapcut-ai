@@ -42,11 +42,17 @@ THEMES = {
 BRIEF_PROMPT = (
     "You are an art director of covers for short videos. You get the headline of a cover, usually in "
     "Tajik or Russian. Understand what the video is about. Answer with JSON only: "
-    '{"objects": ["...", "..."], "accent": "...", "color": "...", "sub": "...", "points": ["..."]}. '
+    '{"objects": ["...", "..."], "accent": "...", "color": "...", "sub": "...", "points": ["..."], "scene": "..."}. '
     "objects: exactly 2 single physical things, described in English in 3 to 10 words each, that show "
     "the topic at once. The first is the main one and big, the second is small. For a headline about "
     'buying a home: "modern two-storey house with lit windows", "house key on a ring with a wooden '
     'house keychain". No people, body parts, text, brands, logos or flags. '
+    "scene: in English, 15 to 40 words: a realistic, impressive place or view that shows the topic at first "
+    "sight, with its light and time of day. Name real landmarks and how they look. For a headline about the "
+    'hajj: "the Kaaba, a black cube covered with black cloth with a gold embroidered band, in the white marble '
+    "courtyard of the Grand Mosque in Mecca, small distant pilgrims in white around it, the clock tower behind, "
+    'golden evening light". People only small and far away, never a face; no text, brands or logos. '
+    "Be respectful with religion: never show prophets, angels or God. "
     "accent: the 1 or 2 neighbouring words of the headline that matter most, copied exactly. "
     "color: purple for AI, technology and creative work; blue for internet, phones, medicine and business; "
     "green for travel, nature, food and visas; red for warnings, mistakes, sport and sales; gold for money, "
@@ -84,6 +90,7 @@ def read_brief(raw, title):
     color = raw.get("color")
     return {
         "objects": [o for o in objects if o],
+        "scene": text(raw.get("scene"), 400),
         "accent": accent_words(title, text(raw.get("accent"), 60)),
         "color": color if isinstance(color, str) and color in THEMES else "gold",
         "sub": "" if _plain(sub) == _plain(title) else sub,
@@ -114,6 +121,20 @@ def object_prompt(thing):
         "frame, three-quarter view, crisp detail, rich realistic light. Isolated on a perfectly flat, uniform, "
         "bright chroma key green background, no floor, no shadow, no other things, no plants, no people. "
         "No text, letters, numbers or logos."
+    )
+
+
+SCENE_SIZES = {"9:16": (896, 1024), "16:9": (1024, 1024)}
+
+
+def scene_prompt(brief, title):
+    """The background of a cover without the user's own photo."""
+    view = brief["scene"] or f"an impressive place that fits a video called: {title}"
+    return (
+        f"Photorealistic cinematic photo of {view}. The main subject is big, whole and centred in the upper two "
+        "thirds of the frame, the lower part is calm. Sharp detail, rich colours, dramatic light, wide lens. "
+        "Correct architecture and proportions. No people close to the camera, no faces. "
+        "No text, letters, numbers, logos, frames or watermarks."
     )
 
 
@@ -203,14 +224,14 @@ def person_mask(image):
     return mask, speaker.top, speaker.center, speaker.head
 
 
-def place_photo(image, fmt, theme):
+def place_photo(image, fmt, theme, search=True):
     """The photo melts into a dark coloured background that leaves space for the text.
 
     Returns (canvas, where the text may begin, free boxes beside the head)."""
     width, height = SIZES[fmt]
     tall = fmt == "9:16"
     w, h = image.size
-    person = person_mask(image)
+    person = person_mask(image) if search else None
     dark = np.array(theme["dark"], np.float32)
     if person:
         mask, top, center, head = person
@@ -489,15 +510,15 @@ def _streaks(canvas, curves, color):
     canvas.paste(ImageChops.screen(canvas, light))
 
 
-def compose(data, title, fmt, brief, things=()):
-    """The finished cover. things: RGBA cut-outs, the main one first."""
+def compose(data, title, fmt, brief, things=(), drawn=False):
+    """The finished cover. things: RGBA cut-outs, the main one first. drawn: the picture is an AI scene."""
     width, height = SIZES[fmt]
     tall = fmt == "9:16"
     theme = THEMES[brief["color"]]
     glow = theme["glow"]
     things = list(things)[:2]
     points, sub = brief.get("points") or [], brief.get("sub") or ""
-    canvas, begin, spots = place_photo(open_photo(data), fmt, theme)
+    canvas, begin, spots = place_photo(open_photo(data), fmt, theme, not drawn)
 
     # Places: headline, then the subtitle, then the points beside the main object.
     left, area = (36, width - 72) if tall else (50, 930)
