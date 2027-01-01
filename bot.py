@@ -63,7 +63,7 @@ from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
     Update,
@@ -108,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.9.0"
+VERSION = "3.10.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -883,6 +883,12 @@ def get_output_size(video_format, display_width, display_height):
     height = display_height or 1280
     factor = min(1.0, 1280 / width, 1280 / height)
     return even(width * factor), even(height * factor)
+
+
+def picture_quality(duration):
+    """Encoder settings for the finished video: as good as fits into one Telegram file of 49 MB."""
+    rate = int(min(12_000_000, 44_000_000 * 8 / (max(1.0, min(float(MAX_DURATION), duration)) + 2) - 200_000))
+    return ["-crf", "18", "-maxrate", str(rate), "-bufsize", str(rate * 2)]
 
 
 def get_video_filter(video_format, width, height):
@@ -4514,20 +4520,18 @@ async def render_video(
         output_path = work_dir / "neon_base.mp4"
 
     # Render from a low-memory proxy instead of decoding the original camera file
-    # throughout the complex subtitle/B-roll filter graph. Preserve aspect ratio,
-    # cap the long edge at 960 px, and normalize to 24 fps.
-    proxy_scale = min(1.0, 960.0 / max(width, height))
-    proxy_width = even(width * proxy_scale)
-    proxy_height = even(height * proxy_scale)
+    # throughout the complex subtitle/B-roll filter graph. It already has the output
+    # size and is hardly compressed, so it does not cost visible quality; 24 fps.
+    proxy_width, proxy_height = width, height
     proxy_path = work_dir / "render_proxy.mp4"
     await run_command([
         "ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "error",
         "-i", str(input_path),
         "-map", "0:v:0", "-map", "0:a:0?",
         "-vf", f"{get_video_filter(video_format, proxy_width, proxy_height)},fps=24",
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "29",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "17", "-maxrate", "16M", "-bufsize", "16M",
         "-pix_fmt", "yuv420p", "-threads", "1",
-        "-c:a", "aac", "-b:a", "96k", "-ac", "2",
+        "-c:a", "aac", "-b:a", "192k", "-ac", "2",
         "-t", f"{min(float(MAX_DURATION), duration):.3f}",
         "-movflags", "+faststart", str(proxy_path),
     ], timeout=300, cwd=work_dir)
@@ -4724,9 +4728,10 @@ async def render_video(
         "-t", f"{min(float(MAX_DURATION), duration):.3f}",
         "-filter_complex", graph,
         "-map", "[vout]", *audio_map,
-        "-c:v", "libx264", "-preset", FFMPEG_PRESET, "-crf", "21" if neon else "27",
+        "-c:v", "libx264", "-preset", "ultrafast" if neon else FFMPEG_PRESET,
+        *(["-crf", "17", "-maxrate", "16M", "-bufsize", "16M"] if neon else picture_quality(duration)),
         "-threads", "1",
-        "-c:a", "aac", "-b:a", "128k", "-ac", "2",
+        "-c:a", "aac", "-b:a", "192k", "-ac", "2",
         "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
         "-max_muxing_queue_size", "1024",
@@ -4794,7 +4799,7 @@ async def render_video(
                 accent=options.get("accent"), points=overlays,
                 captions=options.get("subtitles", True),
                 text_scale={"s": 0.85, "m": 1.0, "l": 1.15}.get(options.get("size", "m"), 1.0),
-                preset=FFMPEG_PRESET,
+                preset=FFMPEG_PRESET, quality=picture_quality(duration),
                 progress=lambda ratio: report(50 + int(ratio * 49), "Графикаи услуб"),
                 **studio_args,
             )
@@ -5216,8 +5221,24 @@ def file_path_for(job_id):
     return f"/api/jobs/{job_id}/file?token={file_token(job_id)}"
 
 
+async def video_thumbnail(path):
+    """A small picture for the file in the chat, or None."""
+    picture = path.with_name("thumb.jpg")
+    try:
+        await run_command([
+            "ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "error", "-ss", "1", "-i", str(path),
+            "-frames:v", "1", "-vf", "scale=320:320:force_original_aspect_ratio=decrease", "-q:v", "5", str(picture),
+        ], timeout=30)
+        return FSInputFile(str(picture)) if picture.stat().st_size < 200_000 else None
+    except Exception:
+        logger.warning("No thumbnail for the chat", exc_info=True)
+        return None
+
+
 async def deliver_to_chat(job):
-    """Send the finished video to the user's chat; the outcome is kept for the Mini App."""
+    """Send the finished video to the user's chat as a file; the outcome is kept for the Mini App.
+
+    Telegram compresses an ordinary video message again, a file arrives exactly as it was made."""
     if job.get("delivery") == "sending":
         return
     job["delivery"], job["delivery_error"] = "sending", ""
@@ -5238,21 +5259,14 @@ async def deliver_to_chat(job):
                     chat_id, caption + "\nФайл барои чат калон аст, онро бо тугма гиред.",
                     reply_markup=keyboard,
                 )
-            elif attempt < 2:
-                info, duration = await get_video_info(path)
-                _, _, width, height = probe_summary(info)
-                sent = await bot.send_video(
-                    chat_id=chat_id,
-                    video=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
-                    caption=caption, duration=int(duration), width=width, height=height,
-                    supports_streaming=True,
-                    # The default of 60 s is too short for a slow server connection.
-                    request_timeout=300,
-                )
             else:
                 sent = await bot.send_document(
                     chat_id=chat_id,
                     document=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
+                    thumbnail=await video_thumbnail(path) if attempt < 2 else None,
+                    # Without this Telegram turns an MP4 file into an ordinary video.
+                    disable_content_type_detection=True,
+                    # The default of 60 s is too short for a slow server connection.
                     caption=caption, request_timeout=300,
                 )
             job["delivery"] = "sent"
@@ -6327,7 +6341,10 @@ async def send_job_to_chat(job_id: str, x_init_data: str = Header(default="")):
     entry = stored_video(job_id, user)
     if entry:
         try:
-            await bot.send_video(chat_id=int(user["id"]), video=entry["f"], supports_streaming=True)
+            try:
+                await bot.send_document(chat_id=int(user["id"]), document=entry["f"])
+            except TelegramBadRequest:  # sent as an ordinary video before version 3.10
+                await bot.send_video(chat_id=int(user["id"]), video=entry["f"], supports_streaming=True)
         except Exception:
             logger.exception("Could not send a stored video")
             raise HTTPException(status_code=502, detail="Telegram видеоро нафиристод. Боз кӯшиш кунед.")

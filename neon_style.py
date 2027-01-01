@@ -1126,7 +1126,7 @@ def output_size(width, height, long_edge):
 
 
 def render(base, output, width, height, duration, words, beats, accent=None, captions=True,
-           text_scale=1.0, preset="ultrafast", crf=23, progress=None, timeout=1500, scene_class=None,
+           text_scale=1.0, preset="ultrafast", crf=23, progress=None, timeout=1500, scene_class=None, quality=None,
            points=(), **extra):
     """Blocking; run it in a thread. base already has the final cut, grade and audio."""
     scene = (scene_class or Neon)(width, height, words, beats, (accent or DEFAULT_ACCENT).lstrip("#"),
@@ -1149,7 +1149,7 @@ def render(base, output, width, height, duration, words, beats, accent=None, cap
                 + ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
                    "-r", str(FPS), "-i", "-", "-i", str(base),
                    "-map", "0:v:0", "-map", "1:a:0?", "-c:a", "copy",
-                   "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-threads", "1",
+                   "-c:v", "libx264", "-preset", preset, *(quality or ["-crf", str(crf)]), "-threads", "1",
                    "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)],
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errors)
             number = 0
