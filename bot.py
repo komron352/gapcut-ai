@@ -108,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.7.0"
+VERSION = "3.8.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -5450,8 +5450,8 @@ CLOUDFLARE_FLUX_MODEL = os.getenv(
 ).strip()
 
 
-async def cover_object(client, thing):
-    """One object for the cover, made by FLUX from its description; None when that is impossible now."""
+async def flux_picture(client, prompt, width, height):
+    """A picture made by FLUX from a description; None when that is impossible now."""
     try:
         response = await client.post(
             "https://api.cloudflare.com/client/v4/accounts/"
@@ -5459,21 +5459,42 @@ async def cover_object(client, thing):
             headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"},
             # The model only takes multipart forms, also without files.
             files={name: (None, value) for name, value in {
-                "prompt": covers.object_prompt(thing), "width": "768", "height": "768",
+                "prompt": prompt, "width": str(width), "height": str(height),
             }.items()},
         )
         if response.status_code != 200:
             logger.error("Cloudflare FLUX failed: %s %s", response.status_code, response.text[:500])
             return None
         encoded = (response.json().get("result") or {}).get("image") or ""
-        picture = Image.open(io.BytesIO(base64.b64decode(encoded.split(",", 1)[-1])))
-        cut = await asyncio.to_thread(covers.cut_out, picture)
-        if cut is None:
-            logger.warning("Could not cut out the cover object: %s", thing)
-        return cut
+        picture = base64.b64decode(encoded.split(",", 1)[-1])
+        Image.open(io.BytesIO(picture)).load()
+        return picture
     except Exception:
         logger.exception("Cloudflare FLUX failed")
         return None
+
+
+async def cover_object(client, thing):
+    """One object for the cover without its background, or None."""
+    picture = await flux_picture(client, covers.object_prompt(thing), 768, 768)
+    if picture is None:
+        return None
+    try:
+        cut = await asyncio.to_thread(lambda: covers.cut_out(Image.open(io.BytesIO(picture))))
+    except Exception:
+        logger.exception("Could not cut out the cover object")
+        return None
+    if cut is None:
+        logger.warning("Could not cut out the cover object: %s", thing)
+    return cut
+
+
+async def cover_scene(brief, title, fmt):
+    """The place the cover is about, for users who add no photo."""
+    if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
+        return None
+    async with httpx.AsyncClient(timeout=httpx.Timeout(100.0, connect=25.0)) as client:
+        return await flux_picture(client, covers.scene_prompt(brief, title), *covers.SCENE_SIZES[fmt])
 
 
 async def cover_objects(things):
@@ -5486,12 +5507,14 @@ async def cover_objects(things):
 
 @app.post("/api/covers/create")
 async def create_ai_cover(
-    image: list[UploadFile] = File(...),
+    image: list[UploadFile] = File(default=[]),
     title: str = Form(...),
     fmt: str = Form("9:16"),
     x_init_data: str = Header(default=""),
 ):
-    """The user's own photo with a bright headline, a short list and objects the AI picks for the topic."""
+    """The user's own photo with a bright headline, a short list and objects the AI picks for the topic.
+
+    Without a photo the AI also makes the scene."""
     user = require_user(x_init_data)
     if covers is None:
         raise HTTPException(status_code=503, detail="Обложки сейчас недоступны.")
@@ -5508,7 +5531,8 @@ async def create_ai_cover(
         photos.append(data)
     try:
         extra = [await asyncio.to_thread(lambda d=data: covers.sticker(covers.open_photo(d))) for data in photos[1:]]
-        await asyncio.to_thread(covers.open_photo, photos[0])
+        if photos:
+            await asyncio.to_thread(covers.open_photo, photos[0])
     except Exception:
         raise HTTPException(status_code=400, detail="Фото не открывается. Выберите JPG или PNG. / Акс кушода нашуд.")
 
@@ -5523,9 +5547,18 @@ async def create_ai_cover(
                 raw = await llm_json(client, covers.BRIEF_PROMPT, title)
         brief = covers.read_brief(raw, title)
         # The user's other photos come first, the AI fills the places that are left.
-        things = extra + await cover_objects(brief["objects"][:2 - len(extra)])
-        cover = await asyncio.to_thread(covers.compose, photos[0], title, fmt, brief, things)
-        made_by_ai = bool(things)
+        if photos:
+            picture, things = photos[0], extra + await cover_objects(brief["objects"][:2 - len(extra)])
+        else:  # a scene has room for one object only
+            picture, things = await asyncio.gather(cover_scene(brief, title, fmt), cover_objects(brief["objects"][:1]))
+            if picture is None:
+                raise HTTPException(status_code=503, detail=(
+                    "ИИ сейчас не смог нарисовать картинку. Попробуйте позже или добавьте фото. / "
+                    "ИИ ҳоло акс кашида натавонист. Баъдтар кӯшиш кунед ё акс илова кунед."))
+        cover = await asyncio.to_thread(covers.compose, picture, title, fmt, brief, things, not photos)
+        made_by_ai = bool(things) or not photos
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Cover failed")
         raise HTTPException(status_code=500, detail="Обложка не получилась. Попробуйте ещё раз. / Обложка нашуд. Боз кӯшиш кунед.")
