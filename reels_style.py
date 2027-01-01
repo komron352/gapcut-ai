@@ -44,7 +44,7 @@ SOUNDS = {
 }
 
 
-def sound_cues(words, beats, style, reveal=None, captions=True, limit=48):
+def sound_cues(words, beats, style, reveal=None, captions=True):
     """(time, sound, strength) for scenes, cards and captions, strongest first when they collide."""
     scene, big, small = SOUNDS.get(style, SOUNDS["glass"])
     if reveal:
@@ -72,6 +72,7 @@ def sound_cues(words, beats, style, reveal=None, captions=True, limit=48):
             else:
                 found.append((3, item["start"], small, 0.7))
     chosen = []
+    limit = max(48, int((words[-1]["end"] if words else 0) * 1.2))  # enough for the whole video
     for _, moment, sound, strength in sorted(found, key=lambda x: x[:2]):
         if moment > -0.1 and all(abs(moment - other[0]) >= 0.28 for other in chosen):
             chosen.append((max(0.0, moment), sound, strength))

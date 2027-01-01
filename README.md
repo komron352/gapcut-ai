@@ -95,3 +95,9 @@ there and run `python tools/make_previews.py <id>`; the preview is made by the b
 into the lower half), `market`, `app`, `marker`, `cream`, `paper` and `fresh`. Each has its own text animation,
 scenes, cards and transitions. `sound_cues` gives every text that appears a synthesised sound (`SFX_SPECS` in
 `bot.py`); the editor sends the volume as `sound` and the text animation as `anim` (`mix` = the style's own).
+
+### Transitions
+
+`transitions.py` lays film burns and light leaks (`assets/transitions`) over the finished picture with "screen".
+The brightest frame falls on the moment where two clips meet; inside a long shot they come between two phrases.
+Each has its own sound. `trans` in `render_settings`: `auto`, `film`, `light` or `off`.

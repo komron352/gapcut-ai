@@ -114,6 +114,7 @@ details>div:last-child{padding-bottom:16px}
         <div class="block"><span data-t="size"></span><div class="seg" data-pick="size"><button type="button" data-v="s" data-t="sizeS"></button><button type="button" data-v="m" data-t="sizeM"></button><button type="button" data-v="l" data-t="sizeL"></button></div></div>
         <div class="block"><span data-t="cut"></span><div class="seg" data-pick="cut"><button type="button" data-v="off" data-t="cutOff"></button><button type="button" data-v="light" data-t="cutLight"></button><button type="button" data-v="tight" data-t="cutTight"></button></div></div>
         <div class="block" id="animRow"><span data-t="anim"></span><small class="hint" data-t="animS"></small><div class="seg three" data-pick="anim"><button type="button" data-v="mix" data-t="animAuto"></button><button type="button" data-v="slide_up" data-t="animUp"></button><button type="button" data-v="pop_up" data-t="animPop"></button><button type="button" data-v="blur_reveal" data-t="animBlur"></button><button type="button" data-v="typewriter" data-t="animType"></button><button type="button" data-v="flash" data-t="animFlash"></button></div></div>
+        <div class="block"><span data-t="trans"></span><small class="hint" data-t="transS"></small><div class="seg" data-pick="trans"><button type="button" data-v="auto" data-t="animAuto"></button><button type="button" data-v="film" data-t="transFilm"></button><button type="button" data-v="light" data-t="transLight"></button><button type="button" data-v="off" data-t="soundOff"></button></div></div>
         <div class="block"><span data-t="sounds"></span><small class="hint" data-t="soundsS"></small><div class="seg" data-pick="sounds"><button type="button" data-v="off" data-t="soundOff"></button><button type="button" data-v="light" data-t="soundLight"></button><button type="button" data-v="normal" data-t="soundNormal"></button><button type="button" data-v="strong" data-t="soundStrong"></button></div></div>
       </div>
     </details>
@@ -138,6 +139,7 @@ ru:{video:"1. Видео",videoS:"Выберите один или сразу н
  setup:"3. Настройки",lang:"Язык речи",langTg:"Таджикский",langRu:"Русский",langMix:"Смешанный",format:"Формат",
  clean:"Убрать лишнее",cleanS:"ИИ вырежет повторы и неудачные дубли",images:"Картинки по смыслу",imagesS:"ИИ сам найдёт и вставит",captions:"Субтитры",
  other:"Другие настройки",names:"Имена и бренды",namesS:"Через запятую — ИИ напишет их правильно",namesP:"Фирдавс, Somon Air",color:"Цвет акцента",size:"Размер текста",sizeS:"Мелкий",sizeM:"Средний",sizeL:"Крупный",cut:"Вырезать паузы",cutOff:"Нет",cutLight:"Длинные",cutTight:"Почти все",anim:"Появление текста",animS:"«Авто» — своё у каждого стиля",animAuto:"Авто",animUp:"Снизу вверх",animPop:"Pop",animBlur:"Из размытия",animType:"Печать",animFlash:"Вспышка",
+ trans:"Переходы",transS:"Между видео и по ходу ролика, со своим звуком",transFilm:"Плёнка",transLight:"Свет",
  sounds:"Звук при появлении текста",soundsS:"Pop, whoosh, клик, звон — к каждому новому тексту",soundOff:"Нет",soundLight:"Тихо",soundNormal:"Средне",soundStrong:"Громко",
  start:"Начать монтаж",cost:"ток.",buy:"Получить токены",few:(n,h)=>`Нужно токенов: ${n}. У вас: ${h}.`,noVideo:"Сначала выберите видео.",outside:"Откройте приложение через Telegram-бота.",upload:"Загружаем видео…",hearing:"Распознаём речь…",building:"Собираем ролик…",rendering:"Монтируем…",queued:"В очереди: сначала закончится предыдущее видео.",before:"Предыдущее видео",canClose:"Приложение можно закрыть: ролик придёт в чат.",
  ready:"Ролик готов",made:(a)=>`Кадров: ${a.clips}. Было ${a.before} сек, стало ${a.after} сек.`,short:" Ролик ограничен 60 секундами, поэтому часть текста не вошла.",toChat:"В чат",save:"Скачать",sending:"Отправляем в чат…",sent:"Видео отправлено в чат с ботом.",notSent:"Видео готово, но в чат не отправилось: ",
@@ -148,6 +150,7 @@ tg:{video:"1. Видео",videoS:"Як ё якбора якчанд кадрро
  setup:"3. Танзимот",lang:"Забони гуфтор",langTg:"Тоҷикӣ",langRu:"Русӣ",langMix:"Омехта",format:"Формат",
  clean:"Қисмҳои нодаркорро буридан",cleanS:"ИИ такрорҳо ва дублҳои нобобро мебурад",images:"Суратҳо аз рӯйи маъно",imagesS:"ИИ худаш меёбад ва мегузорад",captions:"Субтитрҳо",
  other:"Танзимоти дигар",names:"Номҳо ва брендҳо",namesS:"Бо вергул — ИИ онҳоро дуруст менависад",namesP:"Фирдавс, Somon Air",color:"Ранги асосӣ",size:"Андозаи матн",sizeS:"Хурд",sizeM:"Миёна",sizeL:"Калон",cut:"Буридани таваққуфҳо",cutOff:"Не",cutLight:"Дарозҳо",cutTight:"Қариб ҳама",anim:"Баромадани матн",animS:"«Худкор» — ҳар услуб аз худаш",animAuto:"Худкор",animUp:"Аз поён",animPop:"Pop",animBlur:"Аз хира",animType:"Чопкунӣ",animFlash:"Дурахш",
+ trans:"Гузариш (переход)",transS:"Байни видеоҳо ва дар давоми ролик, бо садои худаш",transFilm:"Плёнка",transLight:"Нур",
  sounds:"Садо ҳангоми баромадани матн",soundsS:"Pop, whoosh, клик, занг — ба ҳар матни нав",soundOff:"Не",soundLight:"Паст",soundNormal:"Миёна",soundStrong:"Баланд",
  start:"Оғози монтаж",cost:"токен",buy:"Гирифтани токен",few:(n,h)=>`${n} токен лозим аст. Шумо доред: ${h}.`,noVideo:"Аввал видео интихоб кунед.",outside:"Барномаро аз боти Telegram кушоед.",upload:"Видео бор мешавад…",hearing:"Сухан шинохта мешавад…",building:"Ролик ҷамъ карда мешавад…",rendering:"Монтаж мешавад…",queued:"Дар навбат: аввал видеои пештара тамом мешавад.",before:"Видеои пештара",canClose:"Барномаро пӯшидан мумкин аст: видео ба чат меояд.",
  ready:"Видео тайёр аст",made:(a)=>`Кадрҳо: ${a.clips}. ${a.before} сония буд, ${a.after} сония шуд.`,short:" Ролик то 60 сония маҳдуд аст, барои ҳамин як қисми матн надаромад.",toChat:"Ба чат",save:"Боргирӣ",sending:"Ба чат фиристода мешавад…",sent:"Видео ба чати шумо бо бот фиристода шуд.",notSent:"Видео тайёр аст, вале ба чат нарафт: ",
@@ -157,7 +160,7 @@ const store={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},
 let L=store.get("gc_ui","tg")==="ru"?"ru":"tg";
 const t=k=>T[L][k];
 let clips=[],busy=false,completedJobId=null,transcriptLines=[],lastResult=null;
-const settings={language:"tg",format:"9:16",clean:true,images:true,captions:true,size:"l",cut:"light",sounds:"normal",anim:"mix",accent:"FF2A1F",template:"neon",style:"neon"};
+const settings={language:"tg",format:"9:16",clean:true,images:true,captions:true,size:"l",cut:"light",sounds:"normal",anim:"mix",trans:"auto",accent:"FF2A1F",template:"neon",style:"neon"};
 
 function applyLanguage(lang){
   L=lang;store.set("gc_ui",L);document.documentElement.lang=L;
@@ -353,7 +356,7 @@ $("start").onclick=async()=>{
     style:s.style,video_format:s.format,subtitles:s.captions?"1":"0",clean:s.clean?"1":"0",broll:s.images?"auto":"off",
     cut:s.cut,size:s.size,position:"auto",accent:s.accent,sfx:s.sounds==="off"?"0":"1",sound:s.sounds,
     camera:"dynamic",grade:"cinematic",music:"off",music_level:"low",music_sync:"1",zoom:"1",fx:"1",
-    anim:s.captions?s.anim:"",anim_out:s.captions?"auto":"",trans:"auto",font:"Montserrat",fontmix:"1",
+    anim:s.captions?s.anim:"",anim_out:s.captions?"auto":"",trans:s.trans,font:"Montserrat",fontmix:"1",
     contact:GAPCUT_STYLES.find(x=>x.id===s.template)?.graphics?contact:""
   }));
   body.append("init_data",initData);
