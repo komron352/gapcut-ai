@@ -4,8 +4,8 @@ Telegram bot and Mini App for AI-assisted video editing and Reels covers.
 
 ## Tokens, purchases and invitations
 
-- New user: `WELCOME_TOKENS` (0, they have to buy). One video costs `VIDEO_COST` (2), one cover `COVER_COST` (1). A failed job returns its tokens.
-- Packs are sold for Telegram Stars: `TOKEN_PACKS`, `tokens:stars` separated by commas (`10:100,30:250,100:700`).
+- New user: `WELCOME_TOKENS` (0, they have to buy). One video costs `VIDEO_COST` (20), one cover `COVER_COST` (0, free). A failed job returns its tokens.
+- Packs are sold for Telegram Stars: `TOKEN_PACKS`, `tokens:stars` separated by commas (`20:200,60:500,100:700`). The page also links to @aikomron, who sells tokens by hand with `/give`.
 - Inviter reward: `INVITE_REWARD` (0), after the friend's first finished work.
 - All of these are optional Render environment variables. The owner (`OWNER_TELEGRAM_ID`) and the accounts in `FREE_USER_IDS` are never charged.
 - Owner commands in the bot: `/give <user id> <tokens>` and `/refund <payment id>`.

@@ -21,6 +21,7 @@
 .pack:disabled{opacity:.5}
 .link{overflow-wrap:anywhere;border-radius:12px;background:var(--card);padding:14px;font-size:14px;margin:0 0 10px;user-select:all;-webkit-user-select:all}
 #status{margin:12px 0 0}
+.seller{margin-top:18px}
 </style>
 </head>
 <body>
@@ -30,19 +31,19 @@
     <div class="langs"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="tg">TJ</button></div>
   </header>
   <div class="balance"><span data-t="have"></span><strong id="count">…</strong><p id="prices"></p></div>
-  <section><h2 data-t="buy"></h2><p class="note" data-t="buyS"></p><div class="packs" id="packs"></div><p class="status" id="status" role="status"></p></section>
+  <section><h2 data-t="buy"></h2><p class="note" data-t="buyS"></p><div class="packs" id="packs"></div><p class="status" id="status" role="status"></p>
+    <div class="seller"><h2 data-t="other"></h2><p class="note" id="otherS"></p><a class="btn soft" id="support" href="https://t.me/aikomron" data-t="support"></a></div></section>
   <section id="invite"><h2 data-t="invite"></h2><p class="note" id="inviteS"></p>
     <p class="link hidden" id="link"></p>
     <div class="pair"><button class="btn" type="button" id="share" data-t="share" disabled></button><button class="btn soft" type="button" id="copy" data-t="copy" disabled></button></div>
     <p class="note" id="invited" style="margin-top:12px"></p></section>
-  <section><h2 data-t="other"></h2><p class="note" id="otherS"></p><a class="btn soft" id="support" href="https://t.me/aikomron" data-t="support"></a></section>
 </main>
 <script>
 const tg=Osoni.app,$=id=>document.getElementById(id);
 if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#131110");tg.setBackgroundColor("#131110")}catch(e){}}
 const T={
-ru:{have:"Ваши токены",free:"Без ограничений",prices:w=>`Один монтаж: ${w.video_cost}. Одна обложка: ${w.cover_cost}.`,buy:"Купить токены",buyS:"Оплата звёздами Telegram, прямо здесь.",tokens:"токенов",enough:(v)=>`Хватит на ${v} видео`,invite:"Пригласить друга",inviteS:n=>`Получите +${n} токена, когда друг сделает первую работу.`,shareS:"Отправьте другу ссылку на бота.",share:"Отправить другу",copy:"Копировать",copied:"Скопировано",invited:n=>`Уже пришли по вашей ссылке: ${n}`,other:"Нет звёзд?",otherS:id=>`Напишите в поддержку и укажите ваш ID: ${id}`,support:"Написать в поддержку",outside:"Откройте приложение через Telegram-бота.",opening:"Открываем оплату…",paid:"Оплата прошла. Добавляем токены…",added:"Готово, токены добавлены.",later:"Оплата прошла. Токены появятся через несколько минут.",failed:"Оплата не прошла.",old:"Обновите Telegram, чтобы платить звёздами.",text:"Делаю ролики из своих видео с помощью ИИ. Попробуй:"},
-tg:{have:"Токенҳои шумо",free:"Бе маҳдудият",prices:w=>`Як монтаж: ${w.video_cost}. Як обложка: ${w.cover_cost}.`,buy:"Хариди токен",buyS:"Пардохт бо ситораҳои Telegram, худи ҳамин ҷо.",tokens:"токен",enough:(v)=>`Ба ${v} видео мерасад`,invite:"Даъвати дӯст",inviteS:n=>`Вақте дӯстатон кори аввалашро месозад, шумо +${n} токен мегиред.`,shareS:"Истиноди ботро ба дӯстатон фиристед.",share:"Ба дӯст фиристодан",copy:"Нусха",copied:"Нусха шуд",invited:n=>`Бо истиноди шумо омаданд: ${n}`,other:"Ситора надоред?",otherS:id=>`Ба дастгирӣ нависед ва ID-и худро гӯед: ${id}`,support:"Навиштан ба дастгирӣ",outside:"Барномаро аз боти Telegram кушоед.",opening:"Пардохт кушода мешавад…",paid:"Пардохт шуд. Токенҳо илова мешаванд…",added:"Тайёр, токенҳо илова шуданд.",later:"Пардохт шуд. Токенҳо баъди чанд дақиқа пайдо мешаванд.",failed:"Пардохт нашуд.",old:"Барои пардохт бо ситора Telegram-ро нав кунед.",text:"Ман аз видеоҳоям бо ИИ ролик месозам. Ту ҳам санҷ:"}
+ru:{have:"Ваши токены",free:"Без ограничений",prices:w=>`Один монтаж: ${w.video_cost}. Обложка: ${w.cover_cost||"бесплатно"}.`,buy:"Купить токены",buyS:"Оплата звёздами Telegram, прямо здесь.",tokens:"токенов",enough:(v)=>`Хватит на ${v} видео`,invite:"Пригласить друга",inviteS:n=>`Получите +${n} токена, когда друг сделает первую работу.`,shareS:"Отправьте другу ссылку на бота.",share:"Отправить другу",copy:"Копировать",copied:"Скопировано",invited:n=>`Уже пришли по вашей ссылке: ${n}`,other:"Или купите у @aikomron",otherS:id=>`Напишите в Telegram и укажите ваш ID: ${id}`,support:"Написать @aikomron",ask:id=>`Здравствуйте! Хочу купить токены. Мой ID: ${id}`,outside:"Откройте приложение через Telegram-бота.",opening:"Открываем оплату…",paid:"Оплата прошла. Добавляем токены…",added:"Готово, токены добавлены.",later:"Оплата прошла. Токены появятся через несколько минут.",failed:"Оплата не прошла.",old:"Обновите Telegram, чтобы платить звёздами.",text:"Делаю ролики из своих видео с помощью ИИ. Попробуй:"},
+tg:{have:"Токенҳои шумо",free:"Бе маҳдудият",prices:w=>`Як монтаж: ${w.video_cost}. Обложка: ${w.cover_cost||"бепул"}.`,buy:"Хариди токен",buyS:"Пардохт бо ситораҳои Telegram, худи ҳамин ҷо.",tokens:"токен",enough:(v)=>`Ба ${v} видео мерасад`,invite:"Даъвати дӯст",inviteS:n=>`Вақте дӯстатон кори аввалашро месозад, шумо +${n} токен мегиред.`,shareS:"Истиноди ботро ба дӯстатон фиристед.",share:"Ба дӯст фиристодан",copy:"Нусха",copied:"Нусха шуд",invited:n=>`Бо истиноди шумо омаданд: ${n}`,other:"Ё аз @aikomron харед",otherS:id=>`Дар Telegram нависед ва ID-и худро гӯед: ${id}`,support:"Навиштан ба @aikomron",ask:id=>`Салом! Мехоҳам токен харам. ID-и ман: ${id}`,outside:"Барномаро аз боти Telegram кушоед.",opening:"Пардохт кушода мешавад…",paid:"Пардохт шуд. Токенҳо илова мешаванд…",added:"Тайёр, токенҳо илова шуданд.",later:"Пардохт шуд. Токенҳо баъди чанд дақиқа пайдо мешаванд.",failed:"Пардохт нашуд.",old:"Барои пардохт бо ситора Telegram-ро нав кунед.",text:"Ман аз видеоҳоям бо ИИ ролик месозам. Ту ҳам санҷ:"}
 };
 let L="tg",wallet=null,busy=false;
 try{if(localStorage.getItem("gc_ui")==="ru")L="ru"}catch(e){}
@@ -59,7 +60,7 @@ function render(){
   if(!w)return;
   $("prices").textContent=t("prices")(w);$("inviteS").textContent=w.invite_tokens?t("inviteS")(w.invite_tokens):t("shareS");
   $("link").textContent=w.invite_link;$("invited").textContent=w.invited?t("invited")(w.invited):"";
-  $("otherS").textContent=t("otherS")(w.id);
+  $("otherS").textContent=t("otherS")(w.id);$("support").href="https://t.me/aikomron?text="+encodeURIComponent(t("ask")(w.id));
   w.packs.forEach((p,i)=>{
     const b=document.createElement("button"),left=document.createElement("span"),name=document.createElement("b"),about=document.createElement("small"),price=document.createElement("span");
     b.type="button";b.className="pack";b.disabled=busy;name.textContent=p.tokens+" "+t("tokens");

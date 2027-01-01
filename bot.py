@@ -108,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.5.0"
+VERSION = "3.6.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -118,6 +118,7 @@ OWNER_TELEGRAM_ID = os.getenv("OWNER_TELEGRAM_ID", "5475524665").strip()
 
 MINI_APP_URL = os.getenv("WEB_APP_URL", "https://gapcut-ai-web.vercel.app").strip()
 SUPPORT_URL = os.getenv("SUPPORT_URL", "https://t.me/aikomron").strip()
+SELLER = "aikomron"  # sells tokens by hand to people without Telegram Stars; the pages link here too
 CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/gapcutai").strip()
 
 ALLOWED_ORIGINS = [
@@ -454,11 +455,14 @@ async def tokens_handler(message: Message):
     balance = "без ограничений" if WALLET.unlimited(user_id) else WALLET.user(user_id)["t"]
     await message.answer(
         f"💎 <b>Токены: {balance}</b>\n\n"
-        f"Монтаж — {tokens.VIDEO_COST}, обложка — {tokens.COVER_COST}.\n"
+        f"Монтаж — {tokens.VIDEO_COST}, обложка — {tokens.COVER_COST or 'бесплатно'}.\n"
+        f"Купить можно звёздами Telegram или у @{SELLER}, ваш ID: <code>{user_id}</code>\n"
         + (f"За каждого друга: +{tokens.INVITE_TOKENS}, когда он сделает первую работу.\n"
            if tokens.INVITE_TOKENS else "") + "\n"
         f"Ваша ссылка:\n{await invite_link(user_id)}",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[page_button("Купить токены", "tokens.html")]]),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [page_button("Купить за звёзды ⭐", "tokens.html")],
+            [InlineKeyboardButton(text=f"Купить у @{SELLER}", url=f"https://t.me/{SELLER}")]]),
     )
 
 
@@ -476,7 +480,8 @@ async def paysupport_handler(message: Message):
 async def terms_handler(message: Message):
     await message.answer(
         "<b>Условия</b>\n\n"
-        f"Токены тратятся на монтаж ({tokens.VIDEO_COST}) и обложки ({tokens.COVER_COST}). "
+        f"Токены тратятся на монтаж ({tokens.VIDEO_COST})"
+        + (f" и обложки ({tokens.COVER_COST}). " if tokens.COVER_COST else ". Обложки бесплатные. ") +
         "Если работа не получилась из-за ошибки, токены возвращаются. "
         "Готовые ролики хранятся в приложении 2 дня, потом удаляются.\n"
         "Вопросы по оплате: /paysupport"
@@ -5051,8 +5056,8 @@ def charge(job_id, user_id, cost):
                 "Баланс сейчас недоступен. Попробуйте через минуту. / "
                 "Баланс ҳоло дастрас нест. Баъди як дақиқа кӯшиш кунед."))
         raise HTTPException(status_code=402, detail=(
-            f"Токены закончились: нужно {cost}. Купите токены. / "
-            f"Токен намерасад: {cost} лозим аст. Токен харед."
+            f"Токены закончились: нужно {cost}. Купите за звёзды или у @{SELLER}. / "
+            f"Токен намерасад: {cost} лозим аст. Бо ситора ё аз @{SELLER} харед."
         ))
 
 
@@ -5523,7 +5528,7 @@ async def create_ai_cover(
         made_by_ai = bool(things)
     except Exception:
         logger.exception("Cover failed")
-        raise HTTPException(status_code=500, detail="Обложка не получилась. Токен возвращён. / Обложка нашуд, токен баргашт.")
+        raise HTTPException(status_code=500, detail="Обложка не получилась. Попробуйте ещё раз. / Обложка нашуд. Боз кӯшиш кунед.")
     finally:
         # Without any object the user still gets the photo with the headline, but for free.
         if made_by_ai:
@@ -5831,6 +5836,7 @@ async def health():
             "speech_tajik": TAJIK_LOCAL,
             "ai_editor": bool(LLM_API_KEY and LLM_CHAT_URL), "images": bool(PIXABAY_API_KEY),
         },
+        "prices": {"video": tokens.VIDEO_COST, "cover": tokens.COVER_COST, "packs": tokens.PACKS},
     }
 
 @app.get("/api/me")
@@ -5871,7 +5877,7 @@ async def wallet_invoice(pack: int = Form(...), x_init_data: str = Header(defaul
     chosen = tokens.PACKS[pack]
     try:
         link = await bot.create_invoice_link(
-            title=f"{chosen['tokens']} токенов", description=f"Токены для монтажа и обложек в {BRAND}",
+            title=f"{chosen['tokens']} токенов", description=f"Токены для монтажа в {BRAND}",
             payload=tokens.payload_for(user["id"], chosen), provider_token="", currency="XTR",
             prices=[LabeledPrice(label=f"{chosen['tokens']} токенов", amount=chosen["stars"])],
         )
