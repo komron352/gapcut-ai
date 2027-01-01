@@ -146,7 +146,7 @@ void main(){
     requestAnimationFrame(frame);
     const quiet = state === "idle" && !checking;
     if (quiet && now - drawn < 31) return; // 30 frames are enough for the slow idle turn; 60 otherwise
-    const dt = Math.min(.1, (now - last) / 1000 || 0);
+    const dt = Math.max(0, Math.min(.1, (now - last) / 1000 || 0)); // the first frame can be older than `last`
     last = now;
     // a weak phone: fewer pixels instead of fewer frames
     if (!quiet && drawn) {
