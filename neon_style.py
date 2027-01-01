@@ -1102,10 +1102,10 @@ def output_size(width, height, long_edge):
 
 
 def render(base, output, width, height, duration, words, beats, accent=None, captions=True,
-           text_scale=1.0, preset="ultrafast", crf=23, progress=None, timeout=1500):
+           text_scale=1.0, preset="ultrafast", crf=23, progress=None, timeout=1500, scene_class=None, **extra):
     """Blocking; run it in a thread. base already has the final cut, grade and audio."""
-    scene = Neon(width, height, words, beats, (accent or DEFAULT_ACCENT).lstrip("#"),
-                 captions, text_scale)
+    scene = (scene_class or Neon)(width, height, words, beats, (accent or DEFAULT_ACCENT).lstrip("#"),
+                                  captions, text_scale, **extra)
     size = width * height * 3
     quiet = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "1",
              "-filter_threads", "1"]
@@ -1154,3 +1154,5 @@ def render(base, output, width, height, duration, words, beats, accent=None, cap
                     process.wait()
             for cached in (text_sprite, icon_sprite, panel_masks):
                 cached.cache_clear()
+            if hasattr(scene, "clear_caches"):
+                scene.clear_caches()

@@ -282,6 +282,9 @@ footer{color:#8e829f}
   <div class="choice-strip" id="colorChoices">
     <button class="choice color-choice active" data-color="FF2A1F"><i class="dot" style="background:#ff2a1f"></i> Сурх</button>
     <button class="choice color-choice" data-color="FFC94A"><i class="dot" style="background:#ffc94a"></i> Янтарь</button>
+    <button class="choice color-choice" data-color="FFD60A"><i class="dot" style="background:#ffd60a"></i> Зард</button>
+    <button class="choice color-choice" data-color="E01818"><i class="dot" style="background:#e01818"></i> Сурхи тира</button>
+    <button class="choice color-choice" data-color="1FD6D0"><i class="dot" style="background:#1fd6d0"></i> Фирӯзаӣ</button>
     <button class="choice color-choice" data-color="4AA8FF"><i class="dot" style="background:#4aa8ff"></i> Лазурь</button>
     <button class="choice color-choice" data-color="A8E632"><i class="dot" style="background:#a8e632"></i> Лайм</button>
     <button class="choice color-choice" data-color="FF5E9C"><i class="dot" style="background:#ff5e9c"></i> Розовый</button>
@@ -343,6 +346,7 @@ const UI_TEXT={
   "то 100 MB":"то 100 MB",
   "＋ Интихоби видео":"＋ Интихоби видео",
   "Субтитрҳо":"Субтитрҳо",
+  "Зард":"Зард","Сурхи тира":"Сурхи тира","Фирӯзаӣ":"Фирӯзаӣ",
   "Услуби монтаж":"Услуби монтаж",
   "Лағжонед ва услуби дилхоҳро пахш кунед":"Лағжонед ва услуби дилхоҳро пахш кунед",
   "Субтитрҳои автоматӣ":"Субтитрҳои худкор",
@@ -395,7 +399,7 @@ const UI_TEXT={
 const UI_RU={
   "Монтажи нав":"Новый монтаж","Видео бор кунед — GAPCUT AI онро барои нашр омода мекунад":"Загрузите видео — GAPCUT AI подготовит его к публикации",
   "Видео":"Видео","Барои дидани пешнамоиш видео интихоб кунед":"Выберите видео для предпросмотра","Интихоби видео":"Выбрать видео","то 100 MB":"до 100 MB",
-  "＋ Интихоби видео":"＋ Выбрать видео","Субтитрҳо":"Субтитры","Услуби монтаж":"Шаблоны монтажа","Лағжонед ва услуби дилхоҳро пахш кунед":"Листайте и нажмите на нужный стиль","Субтитрҳои худкор":"Автоматические субтитры",
+  "＋ Интихоби видео":"＋ Выбрать видео","Субтитрҳо":"Субтитры","Зард":"Жёлтый","Сурхи тира":"Тёмно-красный","Фирӯзаӣ":"Бирюзовый","Услуби монтаж":"Шаблоны монтажа","Лағжонед ва услуби дилхоҳро пахш кунед":"Листайте и нажмите на нужный стиль","Субтитрҳои худкор":"Автоматические субтитры",
   "Забони гуфтор":"Язык речи",
   "Барои видеои тоҷикӣ ҳаминро интихоб кунед":"Для видео на таджикском выберите этот вариант",
   "Тоҷикӣ":"Таджикский",
@@ -534,7 +538,7 @@ function chooseStyle(id,notify){
   // A template brings its own colour; the user can still pick another one below.
   document.querySelector(`[data-color="${item.accent}"]`)?.click();
   settings.accent=item.accent;
-  $("contactRow").classList.toggle("hidden",item.style!=="neon");
+  $("contactRow").classList.toggle("hidden",!item.graphics);
   markStyle();
   try{localStorage.setItem("gapcut_style",item.id)}catch(e){}
   if(!notify)return;
@@ -593,7 +597,7 @@ $("start").onclick=async()=>{
       trans:"auto",
       font:settings.font||"Montserrat",
       fontmix:"1",
-      contact:settings.style==="neon"?$("contact").value.trim():""
+      contact:GAPCUT_STYLES.find(x=>x.id===settings.template)?.graphics?$("contact").value.trim():""
     };
     const upload=new FormData();
     upload.append("file",selectedFile,selectedFile.name);

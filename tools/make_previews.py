@@ -41,6 +41,14 @@ NEON = {"beats": [
     {"type": "pill", "from": 14, "to": 16, "title": "Субтитр ва эффект", "sub": "худкор", "icon": "sparkle"},
 ]}
 
+# The studio styles also show a full-screen scene; some of them end with a contact.
+STUDIO = {"beats": [
+    NEON["beats"][0],
+    {"type": "window", "from": 6, "to": 9, "title": "Видеои шумо тайёр", "sub": "", "icon": "play"},
+    NEON["beats"][2], NEON["beats"][3],
+]}
+HERO = {"beats": NEON["beats"]}
+
 
 def timed_words():
     words = []
@@ -52,8 +60,8 @@ def timed_words():
     return words
 
 
-def draw_speaker(path):
-    """A flat illustrated presenter with slight movement."""
+def draw_speaker(path, plain=False):
+    """A flat illustrated presenter with slight movement. plain: an even light wall."""
     width, height = 360, 640
     room = Image.new("RGB", (width, height))
     pen = ImageDraw.Draw(room)
@@ -62,7 +70,7 @@ def draw_speaker(path):
         pen.line((0, y, width, y), fill=(int(44 - 20 * k), int(40 - 20 * k), int(66 - 26 * k)))
     for x, y, r, color in ((60, 130, 80, (120, 74, 150)), (320, 220, 90, (52, 86, 140)), (40, 420, 60, (150, 90, 70))):
         pen.ellipse((x - r, y - r, x + r, y + r), fill=color)
-    room = room.filter(ImageFilter.GaussianBlur(34))
+    room = Image.new("RGB", room.size, (226, 227, 238)) if plain else room.filter(ImageFilter.GaussianBlur(34))
     process = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "720x1280",
          "-r", "24", "-i", "-", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
@@ -134,18 +142,21 @@ async def main():
 
     async def plan(words, duration, contact=""):
         async def answer(*_):
-            return NEON
+            return STUDIO if current["style"] in ("studio", "glow", "sale", "store") else HERO
         return await bot.neon_style.plan_beats(words, duration, answer, contact)
 
     bot.plan_neon = plan
+    current = {}
     OUT.mkdir(parents=True, exist_ok=True)
     chosen = [i for i in templates() if not args.ids or i["id"] in args.ids]
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         source = args.source.resolve() if args.source else work / "speaker.mp4"
         if not args.source:
-            draw_speaker(source)
+            # The light studio replaces the background, which is hard to cut from a blurred drawing.
+            draw_speaker(source, all(i["id"] == "studio" for i in chosen))
         for item in chosen:
+            current["style"] = item["style"]
             await preview(item, source, work)
 
 

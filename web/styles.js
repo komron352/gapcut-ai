@@ -1,13 +1,32 @@
 /* Edit templates shown in the editor gallery.
    To add one: append an entry, then run  python tools/make_previews.py <id>  to create
-   web/assets/styles/<id>.mp4 and <id>.webp. "style" must be in ALLOWED_STYLES in bot.py. */
+   web/assets/styles/<id>.mp4 and <id>.webp. "style" must be in ALLOWED_STYLES in bot.py.
+   "graphics" marks styles that show the contact at the end. */
 window.GAPCUT_STYLES = [
-  { "id": "neon", "style": "neon", "accent": "FF2A1F", "isNew": true,
+  { "id": "neon", "style": "neon", "accent": "FF2A1F", "graphics": true,
     "name": { "tg": "Neon Glass", "ru": "Neon Glass" },
     "about": { "tg": "AI-графика, карточкаҳо, матн паси сар", "ru": "AI-графика, карточки, текст за головой" } },
-  { "id": "neon_lime", "style": "neon", "accent": "A8E632", "isNew": true,
+  { "id": "neon_lime", "style": "neon", "accent": "A8E632", "graphics": true,
     "name": { "tg": "Neon Лайм", "ru": "Neon Лайм" },
     "about": { "tg": "Технология, AI, лайфхакҳо", "ru": "Технологии, нейросети, лайфхаки" } },
+  { "id": "gold", "style": "gold", "accent": "FFC94A", "isNew": true, "graphics": true,
+    "name": { "tg": "Premium Gold", "ru": "Premium Gold" },
+    "about": { "tg": "Курсиви тиллоӣ, бизнес ва бренди шахсӣ", "ru": "Золотой курсив, бизнес и личный бренд" } },
+  { "id": "studio", "style": "studio", "accent": "FFD60A", "isNew": true, "graphics": true,
+    "name": { "tg": "Студияи сафед", "ru": "Белая студия" },
+    "about": { "tg": "Заминаро иваз мекунад, ҳарфҳои калони зард", "ru": "Меняет фон, крупные жёлтые заголовки" } },
+  { "id": "glow", "style": "glow", "accent": "1FD6D0", "isNew": true, "graphics": true,
+    "name": { "tg": "Glow", "ru": "Glow" },
+    "about": { "tg": "Матни сафеди нуронӣ, таълим ва маслиҳат", "ru": "Светящийся белый текст, обучение и советы" } },
+  { "id": "poster", "style": "poster", "accent": "E01818", "isNew": true, "graphics": true,
+    "name": { "tg": "Постер", "ru": "Постер" },
+    "about": { "tg": "Ҳарфҳои баланди сурх паси сар", "ru": "Высокие красные буквы за головой" } },
+  { "id": "sale", "style": "sale", "accent": "FF2A1F", "isNew": true, "graphics": true,
+    "name": { "tg": "Фурӯш", "ru": "Продажи" },
+    "about": { "tg": "Нарх, мол ва рақами телефон", "ru": "Цена, товар и номер телефона" } },
+  { "id": "store", "style": "store", "accent": "4AA8FF", "isNew": true, "graphics": true,
+    "name": { "tg": "Мағоза", "ru": "Магазин" },
+    "about": { "tg": "Ҳарфҳои металлӣ, акция ва тӯҳфа", "ru": "Металлические буквы, акции и подарки" } },
   { "id": "brandly", "style": "brandly", "accent": "4AA8FF",
     "name": { "tg": "Динамикӣ", "ru": "Динамичный" },
     "about": { "tg": "Матни калон бо аниматсия", "ru": "Крупный текст с анимацией" } },

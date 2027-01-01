@@ -56,3 +56,8 @@ Bundled in `assets/neon`: Inter font (SIL OFL, see `Inter-OFL.txt`) and Google's
 The editor shows the templates from `web/styles.js` with looping previews. To add a template, append an entry
 there and run `python tools/make_previews.py <id>`; the preview is made by the bot's own renderer. Pass
 `--source clip.mp4` to use real footage (with a soundtrack) instead of the drawn speaker.
+
+## Studio styles
+
+`studio_style.py` draws six styles with the planning and speaker mask of `neon_style.py`: `gold`, `studio`
+(replaces the background), `glow`, `poster`, `sale` and `store`. Fonts are in `assets/studio` (SIL OFL).

@@ -83,8 +83,9 @@ except ImportError:
 
 try:
     import neon_style
-except ImportError:  # the Neon Glass style needs numpy and Pillow
-    neon_style = None
+    import studio_style
+except ImportError:  # the styles with motion graphics need numpy and Pillow
+    neon_style = studio_style = None
 
 
 # =========================================================
@@ -162,7 +163,9 @@ BASE_DIR = Path(tempfile.gettempdir()) / "gapcut_ai"
 FONTS_DIR = Path(os.getenv("FONTS_DIR", str(Path(__file__).resolve().parent / "fonts")))
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".flv", ".wmv", ".3gp", ".3g2", ".mpeg", ".mpg", ".ts", ".mts", ".m2ts", ".vob", ".ogv", ".mxf", ".asf", ".f4v"}
-ALLOWED_STYLES = {"neon", "viral", "brandly", "classic", "cinema", "podcast", "karaoke", "creator", "keyword", "minimal", "dynamic"}
+# Styles drawn frame by frame by neon_style.py and studio_style.py.
+GRAPHIC_STYLES = {"neon", "gold", "studio", "glow", "poster", "sale", "store"}
+ALLOWED_STYLES = GRAPHIC_STYLES | {"viral", "brandly", "classic", "cinema", "podcast", "karaoke", "creator", "keyword", "minimal", "dynamic"}
 ALLOWED_FORMATS = {"9:16", "16:9", "1:1", "original"}
 ALLOWED_LANGUAGES = {"tg", "ru", "tg_ru"}
 LANGUAGE_ALIASES = {"both": "tg_ru", "tg+ru": "tg_ru", "tg-ru": "tg_ru"}
@@ -3977,7 +3980,7 @@ def build_graph(words, base_filter, width, height, duration, options, ass_name,
 
 
 async def plan_neon(words, duration, contact=""):
-    """Graphics for the Neon Glass style: LLM when configured, rules otherwise."""
+    """Graphics for the styles with motion graphics: LLM when configured, rules otherwise."""
     if not (KEYWORDS_LLM and LLM_API_KEY and LLM_CHAT_URL):
         return await neon_style.plan_beats(words, duration, None, contact)
     async with httpx.AsyncClient(timeout=60) as client:
@@ -4006,7 +4009,8 @@ async def render_video(
     _, _, display_width, display_height = probe_summary(info)
     width, height = get_output_size(video_format, display_width, display_height)
 
-    neon = style_name == "neon" and neon_style is not None
+    neon = style_name in GRAPHIC_STYLES and neon_style is not None
+    studio = neon and style_name != "neon"
     final_path = output_path
     if neon:
         # First pass: cut, grade, camera and sound. Graphics are added in a second pass.
@@ -4087,9 +4091,12 @@ async def render_video(
     if neon:
         report(1, "Нақшаи графика")
         neon_beats = await plan_neon(words, duration, options.get("contact", ""))
+        if studio:
+            neon_beats = studio_style.adapt(neon_beats, style_name)
+        text_beats = studio_style.TEXT_BEATS if studio else neon_style.TEXT_BEATS
         # Full-screen graphics and stock footage must not fight for the same moment.
         busy = [(b["start"] - 0.2, b["end"] + 0.2) for b in neon_beats
-                if b["type"] in neon_style.TEXT_BEATS]
+                if b["type"] in text_beats]
         options = dict(
             options, fx=False, trans_points=[], zoom_amount=0.05,
             cards=[c for c in options.get("cards") or []
@@ -4258,6 +4265,12 @@ async def render_video(
 
     if neon:
         neon_w, neon_h = neon_style.output_size(width, height, NEON_LONG_EDGE)
+        studio_args = {}
+        if studio:
+            studio_args = {
+                "scene_class": studio_style.Studio, "style": style_name,
+                "raw_spans": [(c["at"], c["at"] + c.get("len", 1.9) + 0.4) for c in cards],
+            }
         try:
             await asyncio.to_thread(
                 neon_style.render, output_path, final_path, neon_w, neon_h, duration,
@@ -4266,7 +4279,8 @@ async def render_video(
                 captions=options.get("subtitles", True),
                 text_scale={"s": 0.85, "m": 1.0, "l": 1.15}.get(options.get("size", "m"), 1.0),
                 preset=FFMPEG_PRESET,
-                progress=lambda ratio: report(50 + int(ratio * 49), "Графикаи Neon Glass"),
+                progress=lambda ratio: report(50 + int(ratio * 49), "Графикаи услуб"),
+                **studio_args,
             )
         except RuntimeError as error:
             logger.error("%s", error)
