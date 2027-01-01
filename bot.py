@@ -108,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.6.0"
+VERSION = "3.6.1"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()

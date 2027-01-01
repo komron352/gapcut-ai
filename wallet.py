@@ -39,13 +39,13 @@ def _packs(text):
     return packs
 
 
-VIDEO_COST = _number("VIDEO_COST", 20)
+VIDEO_COST = _number("VIDEO_COST", 15)
 COVER_COST = _number("COVER_COST", 0)  # 0: free for everyone
 # Nothing is given for free: a new account starts at zero and buys tokens.
 FREE_TOKENS = _number("WELCOME_TOKENS", 0)
 INVITE_TOKENS = _number("INVITE_REWARD", 0)
 OLD_WELCOME = 4  # what new accounts got before; see take_welcome_back
-PACKS = _packs(os.getenv("TOKEN_PACKS", "")) or _packs("20:200,60:500,100:700")
+PACKS = _packs(os.getenv("TOKEN_PACKS", "")) or _packs("15:150,45:375,90:630")
 KEEP_SECONDS = 2 * 86400
 # Accounts that never pay, besides OWNER_TELEGRAM_ID.
 FREE_USERS = {"5475524665", *re.findall(r"\d+", os.getenv("FREE_USER_IDS", ""))}
