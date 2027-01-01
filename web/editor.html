@@ -298,6 +298,12 @@ footer{color:#8e829f}
   <div class="status" id="status">Видео готово к настройке</div>
   <button class="btn hidden" id="chatBtn" style="margin-top:14px">📩 Ба чат фиристодан</button>
   <button class="btn hidden" id="downloadBtn" style="margin-top:14px">⬇️ Скачать видео</button>
+  <div id="textEditor" class="hidden" style="margin-top:18px">
+    <div class="control-label">✏️ Матнро ислоҳ кунед</div>
+    <div class="control-sub">Агар калимае нодуруст бошад, онро дуруст нависед ва видеоро аз нав созед.</div>
+    <div id="textLines"></div>
+    <button class="btn" id="retextBtn" style="margin-top:12px">🔁 Бо матни нав аз нав созед</button>
+  </div>
 </section>
 
 <footer>GAPCUT AI · Intelligent Video Editing</footer>
@@ -544,7 +550,7 @@ $("start").onclick=async()=>{
       }
     });
     transcriptLines=Array.isArray(finished.lines)?finished.lines:[];
-    /* Subtitles are generated automatically; no manual language or font selection. */
+    showTextEditor();
     completedJobId=jobId;
     $("downloadBtn").classList.remove("hidden");
     $("chatBtn").classList.remove("hidden");
@@ -557,6 +563,32 @@ $("start").onclick=async()=>{
   }finally{
     busy=false;$("start").disabled=false;
   }
+};
+function showTextEditor(){
+  const box=$("textLines");box.textContent="";
+  transcriptLines.forEach((line,index)=>{
+    const input=document.createElement("textarea");
+    input.rows=2;input.maxLength=300;input.value=line.text||"";input.dataset.line=index;
+    input.style.cssText="width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit;resize:vertical";
+    box.append(input);
+  });
+  $("textEditor").classList.toggle("hidden",!transcriptLines.length);
+}
+$("retextBtn").onclick=async()=>{
+  if(busy||!completedJobId)return;
+  const lines=transcriptLines.map((line,index)=>({...line,text:document.querySelector(`[data-line="${index}"]`).value.trim()}));
+  if(!lines.some(line=>line.text)){setStatus("Матн холӣ аст.",100);return;}
+  busy=true;$("start").disabled=$("retextBtn").disabled=$("chatBtn").disabled=$("downloadBtn").disabled=true;
+  try{
+    const body=new FormData();body.append("lines",JSON.stringify(lines));
+    await apiFetch("/api/jobs/"+encodeURIComponent(completedJobId)+"/retext",{method:"POST",headers:{"X-Init-Data":getInitData()},body});
+    setStatus("Видео бо матни нав сохта мешавад…",5);
+    const finished=await waitForJob(completedJobId,job=>setStatus("Монтажи ИИ · "+(job.progress||0)+"%",Math.max(5,job.progress||0)));
+    transcriptLines=Array.isArray(finished.lines)?finished.lines:transcriptLines;
+    showTextEditor();
+    sendVideoToChat(()=>GapcutDelivery.waitSent(API,completedJobId));
+  }catch(error){setStatus("Ошибка: "+(error.message||"хато"),0);}
+  finally{busy=false;$("start").disabled=$("retextBtn").disabled=$("chatBtn").disabled=$("downloadBtn").disabled=false;}
 };
 async function sendVideoToChat(action){
   $("chatBtn").disabled=true;
