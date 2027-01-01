@@ -11,8 +11,13 @@ It has nothing to do with the Telegram bot in this repository, except that the T
 | Text to speech (`Tts.java`, `tajik_text.py`) | phone |
 
 The screen is a local web page (`app/src/main/assets/ui`). `core.js` draws the AI core with WebGL. Its state is the real state of
-the app: microphone and voice samples come from `MainActivity.sound()`, tool progress from the OpenJarvis event bus.
+the app: microphone and voice samples come from `Engine.sound()`, tool progress from the OpenJarvis event bus.
 It draws 60 frames a second while working, 30 when idle and none when hidden. `hero.webp` comes from the owner's own design.
+
+`Engine.java` lives as long as the process and works without the screen. `JarvisService.java` keeps it alive with a microphone
+notification ("always ready"), `Ears.java` records questions and `Wake.java` finds the name "Ҷарвис" in what was recognised on the
+phone; speech without the name never leaves it. After a restart of the phone Android wants one touch before the microphone opens again.
+The voice model is cut in two (`tools/make_tts.py`), so that speaking starts after the first half second of sound is ready.
 
 Android 8 or newer, 64-bit ARM. Calls and text messages are only prepared; the user presses the button.
 

@@ -19,9 +19,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_HEAD(self):
+        self.send_response(404)
+        self.end_headers()
+
     def do_POST(self):
         requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         code, message = replies.pop(0)
+        if code == 0:  # the server drops the connection
+            self.close_connection = True
+            return
         body = json.dumps({"choices": [{"message": message}]}).encode()
         self.send_response(code)
         self.send_header("Content-Length", str(len(body)))
@@ -74,6 +81,14 @@ class Core(unittest.TestCase):
     def test_calculator(self):
         self.ask(call("calculator", expression="12*12"), (200, {"content": "144"}))
         self.assertIn("144", requests[1]["messages"][-1]["content"])
+
+    def test_warm_and_dropped_connection(self):
+        jarvis_core.warm("{}")
+        jarvis_core.warm(json.dumps({"key": "k", "host": "http://127.0.0.1:1"}))
+        jarvis_core.warm(json.dumps({"key": "k", "host": f"http://127.0.0.1:{self.server.server_port}"}))
+        self.assertEqual(self.ask((0, None), (200, {"content": "б"}))["text"], "б")
+        self.assertEqual(requests[0]["reasoning_effort"], "low")
+        self.assertIn("интернет", self.ask((0, None), (0, None))["error"])
 
     def test_errors(self):
         for code, word in ((401, "Калиди"), (429, "Лимити"), (500, "Сервери")):

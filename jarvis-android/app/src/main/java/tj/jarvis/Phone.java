@@ -1,6 +1,7 @@
 package tj.jarvis;
 
-import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.hardware.camera2.CameraCharacteristics;
@@ -8,17 +9,20 @@ import android.hardware.camera2.CameraManager;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.provider.AlarmClock;
+import android.provider.Settings;
 import java.util.Locale;
 import java.util.function.Consumer;
 import org.json.JSONObject;
 
 /** What Jarvis can do with the phone. Calls and messages are only prepared: the person presses the button. */
 public final class Phone {
-    private final Activity activity;
+    private final Engine engine;
+    private final Context context;
     private final Consumer<String> listener;
 
-    Phone(Activity activity, Consumer<String> listener) {
-        this.activity = activity;
+    Phone(Engine engine, Consumer<String> listener) {
+        this.engine = engine;
+        context = engine.context;
         this.listener = listener;
     }
 
@@ -29,7 +33,13 @@ public final class Phone {
 
     /** Called from jarvis_core.py. Returns a short result for the model; an exception means failure. */
     public String run(String action, String json) throws Exception {
-        JSONObject a = new JSONObject(json);
+        String result = act(action, new JSONObject(json));
+        boolean window = !action.equals("battery") && !action.equals("flashlight");
+        boolean locked = window && context.getSystemService(KeyguardManager.class).isKeyguardLocked();
+        return locked ? result + " The phone is locked: the user will see it after unlocking." : result;
+    }
+
+    private String act(String action, JSONObject a) throws Exception {
         switch (action) {
             case "open_app":
                 return openApp(a.getString("name"));
@@ -68,7 +78,7 @@ public final class Phone {
             case "flashlight":
                 return flashlight(a.getBoolean("on"));
             case "battery":
-                BatteryManager battery = activity.getSystemService(BatteryManager.class);
+                BatteryManager battery = context.getSystemService(BatteryManager.class);
                 return battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + "%"
                         + (battery.isCharging() ? ", charging" : "");
             default:
@@ -77,7 +87,12 @@ public final class Phone {
     }
 
     private void start(Intent intent) {
-        activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        // Android silently ignores windows opened from the background without this permission.
+        if (!engine.isVisible() && !Settings.canDrawOverlays(context)) {
+            throw new IllegalStateException("not done: the user must first open the Ҷарвис app, go to Профил and press "
+                    + "«Иҷозат: кушодани барномаҳо»");
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private String openApp(String name) {
@@ -85,8 +100,8 @@ public final class Phone {
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         ResolveInfo best = null;
         StringBuilder labels = new StringBuilder();
-        for (ResolveInfo app : activity.getPackageManager().queryIntentActivities(launcher, 0)) {
-            String label = app.loadLabel(activity.getPackageManager()).toString();
+        for (ResolveInfo app : context.getPackageManager().queryIntentActivities(launcher, 0)) {
+            String label = app.loadLabel(context.getPackageManager()).toString();
             String low = label.toLowerCase(Locale.ROOT);
             labels.append(label).append(", ");
             if (low.equals(wanted)) {
@@ -99,11 +114,11 @@ public final class Phone {
         if (best == null) return "No such app. Installed apps: " + labels;
         start(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 .setClassName(best.activityInfo.packageName, best.activityInfo.name));
-        return "Opened " + best.loadLabel(activity.getPackageManager());
+        return "Opened " + best.loadLabel(context.getPackageManager());
     }
 
     private String flashlight(boolean on) throws Exception {
-        CameraManager cameras = activity.getSystemService(CameraManager.class);
+        CameraManager cameras = context.getSystemService(CameraManager.class);
         for (String id : cameras.getCameraIdList()) {
             if (Boolean.TRUE.equals(cameras.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) {
                 cameras.setTorchMode(id, on);

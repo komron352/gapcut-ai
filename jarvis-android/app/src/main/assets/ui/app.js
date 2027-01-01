@@ -32,7 +32,8 @@ const KITS = [["globe", "Тарҷума", "Матнро ба забони диг
   ["ok", "Ислоҳи хатоҳо", "Имло ва услуби тоҷикӣ", "Хатоҳои ин матнро ислоҳ кун: …"], ["bulb", "Ғояҳо", "Фикрҳои нав барои кор", "Ба ман 5 ғоя деҳ барои …"], ["video", "Сенарияи видео", "Матн барои видеои кӯтоҳ", "Барои видеои 30-сонияӣ сенария навис дар бораи …"]];
 
 const load = (name, empty) => { try { return JSON.parse(localStorage[name]) || empty; } catch (e) { return empty; } };
-let settings = JSON.parse(Android.settings());
+let settings = JSON.parse(Android.settings()), rights = JSON.parse(Android.rights());
+let asked = false; // the person pressed the microphone, not just a pause after an answer
 let chats = load("chats", []), saved = load("saved", []);
 let chat = null, state = "idle", page = "home", turn = 0, back = false, notices = [];
 const keep = () => { chats = chats.filter(c => c.messages.length).slice(0, 40); localStorage.chats = JSON.stringify(chats); localStorage.saved = JSON.stringify(saved); };
@@ -52,7 +53,7 @@ function setState(next) {
   paint();
 }
 function paint(text) {
-  $("status").textContent = text || STATUS[state];
+  $("status").textContent = text || (state === "idle" && rights.always ? "«Ҷарвис» гӯед…" : STATUS[state]);
   $("sub").textContent = text || (state === "idle" ? "Омода" : STATUS[state]);
   const icon = state === "idle" ? "mic" : "stop";
   for (const e of [$("talk").firstChild, $("mic").firstElementChild]) { e.setAttribute("viewBox", "0 0 24 24"); e.innerHTML = `<path d="${ICON[icon]}"/>`; }
@@ -130,7 +131,21 @@ function drawSettings() {
   $("model").value = settings.model || "";
   $("model").placeholder = SITES[$("provider").value][1];
   $("voice").checked = settings.voice !== false;
+  drawRights();
 }
+function drawRights() {
+  $("always").checked = rights.always;
+  $("windows").style.display = rights.always && !rights.windows ? "" : "none";
+  $("battery").style.display = rights.always && !rights.battery ? "" : "none";
+}
+/** Android gives these two permissions only in its own windows, one after another. */
+function offerRights() {
+  if (!rights.always) return;
+  if (!rights.battery) return sheet("Қадами охирин: батарея", "Иҷозат диҳед, ки Android Ҷарвисро дар пасзамина хомӯш накунад.", [["Иҷозат додан", () => { offering = true; Android.allow("battery"); }]]);
+  if (!rights.windows) return sheet("Кушодани барномаҳо", "То «Ҷарвис, YouTube-ро кушо» аз дохили барномаи дигар кор кунад, дар рӯйхат Ҷарвисро ёбед ва иҷозат диҳед.", [["Иҷозат додан", () => { offering = true; Android.allow("windows"); }]]);
+  sheet("Тайёр!", "Акнун дар ҳар ҷо «Ҷарвис» гӯед. Барои хомӯш кардан огоҳиномаи Ҷарвисро истифода баред.");
+}
+let offering = false;
 function sheet(title, text, actions = []) {
   $("title").textContent = title;
   $("sheet").children[1].textContent = text;
@@ -151,12 +166,13 @@ function checkNotices() {
 const NO_KEY = "Калиди ройгони AI гузошта нашудааст. Бе он Ҷарвис ҷавоб дода наметавонад.";
 
 /* ---- talking ---- */
-function say(text) { Android.stopListening(); setState("thinking"); paint("Овозро омода мекунам…"); live("", text); Android.speak(text); }
+function say(text) { setState("thinking"); paint("Овозро омода мекунам…"); live("", text); Android.speak(text); }
 function listen() {
   if (page !== "chat") go("home", true);
   live("", "");
   setState("listening");
   paint("Як лаҳза…");
+  asked = true;
   Android.haptic("start");
   Android.listen();
 }
@@ -164,7 +180,6 @@ function ask(text) {
   text = text.trim();
   if (!text) { calmDown(); return setState("idle"); }
   if (!settings.key) { setState("idle"); calmDown(); return sheet("Калиди AI лозим аст", NO_KEY, [["Гузоштани калид", () => go("profile")]]); }
-  Android.stopSpeaking();
   if (!chat) { chat = { time: Date.now(), messages: [] }; chats.unshift(chat); }
   const past = chat.messages.filter(m => m.role !== "error").slice(-12).map(m => ({ role: m.role, text: m.text }));
   chat.messages.push({ role: "user", text });
@@ -178,7 +193,7 @@ function stop() {
   Android.haptic("tap");
   if (state === "listening") return Android.stopListening(); // what was said is still understood
   turn++;
-  Android.stopSpeaking();
+  Android.cancel();
   setState("idle");
   calmDown();
 }
@@ -238,8 +253,30 @@ const J = {
       else if (data === "speaking" || state === "listening") { setState(data); paint(); }
     } else if (event === "heard") {
       if (state !== "listening" && state !== "recognizing") return;
-      if (data) ask(data);
-      else { setState("idle"); live("", "Нашунидам. Бори дигар гӯед."); }
+      if (data) return ask(data);
+      setState("idle");
+      if (asked) live("", "Нашунидам. Бори дигар гӯед.");
+      else calmDown();
+    } else if (event === "wake" || event === "follow") {
+      if (state !== "idle") return;
+      asked = false;
+      if (event === "wake") { shut(); if (page !== "chat") go("home", true); live("", ""); Android.haptic("start"); }
+      setState("listening");
+    } else if (event === "rest") {
+      if (state === "listening" || state === "recognizing") { setState("idle"); calmDown(); }
+    } else if (event === "rights") {
+      rights = JSON.parse(Android.rights());
+      drawRights();
+      if (state === "idle") paint();
+      if (data === "on" || offering) { offering = false; offerRights(); }
+    } else if (event === "pending") {
+      const talk = JSON.parse(Android.pending());
+      if (!talk.length) return;
+      if (!chat) { chat = { time: Date.now(), messages: [] }; chats.unshift(chat); }
+      chat.messages.push(...talk.map(({ role, text, tools }) => ({ role, text, tools })));
+      keep();
+      if (page === "chat") drawChat();
+      if (page === "history") drawChats();
     } else if (event === "tool") toolEvent(data);
     else if (event === "reply") reply(data);
     else if (event === "error") { setState("idle"); live("", data); document.body.classList.add("busy"); if (page !== "home") sheet("Хато", data); }
@@ -247,7 +284,7 @@ const J = {
   },
   back() { // the phone's Back button; false = leave the app
     if (document.body.classList.contains("sheet")) return shut(), true;
-    if (state !== "idle") return turn++, Android.stopListening(), Android.stopSpeaking(), setState("idle"), calmDown(), true;
+    if (state !== "idle") return turn++, Android.cancel(), setState("idle"), calmDown(), true;
     if (page !== "home") return go("home"), true;
     if (document.body.classList.contains("busy")) return calmDown(), true;
     return false;
@@ -285,6 +322,9 @@ $("form").onsubmit = e => {
   $("text").blur();
   ask(text);
 };
+$("always").onchange = e => Android.always(e.target.checked);
+$("windows").onclick = () => { offering = true; Android.allow("windows"); };
+$("battery").onclick = () => { offering = true; Android.allow("battery"); };
 $("provider").onchange = () => { $("key").value = $("model").value = ""; $("model").placeholder = SITES[$("provider").value][1]; };
 document.addEventListener("focusin", e => document.body.classList.toggle("typing", e.target.matches("input:not([type=checkbox])")));
 document.addEventListener("focusout", () => document.body.classList.remove("typing"));
@@ -298,3 +338,7 @@ paint();
 Core.start($("core"));
 go("home", true);
 checkNotices();
+if (!rights.always && !localStorage.offered) {
+  localStorage.offered = 1;
+  sheet("Бо ном бедор шавад?", "Як бор гиронед, баъд дар ҳар ҷо «Ҷарвис» гӯед ва савол диҳед. Микрофон ҳамеша кушода мемонад, вале номро худи телефон мешиносад. Батарея каме зудтар тамом мешавад.", [["Гирондан", () => Android.always(true)]]);
+}

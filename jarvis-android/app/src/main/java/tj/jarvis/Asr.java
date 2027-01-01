@@ -22,7 +22,8 @@ final class Asr {
     private static final int PIECE = 24 * RATE;
     /** The model sometimes loses a part of a phrase, so it listens with different silence around it. */
     private static final double[] PADS = {0.25, 0.1, 0.5};
-    private static final long BUDGET_MS = 3000;
+    /** A fast phone listens three times and lets the hearings vote; a slow one answers after the first. */
+    private static final long BUDGET_MS = 700;
 
     private final OrtEnvironment env = OrtEnvironment.getEnvironment();
     private final OrtSession encoder, decoder, joiner;
@@ -54,6 +55,13 @@ final class Asr {
         return all.toString().trim();
     }
 
+    /** One quick hearing, enough to notice the name. */
+    String glance(float[] audio) throws Exception {
+        float[] padded = new float[audio.length + RATE / 2];
+        System.arraycopy(audio, 0, padded, RATE / 4, audio.length);
+        return decode(padded);
+    }
+
     private static int quietest(float[] audio, int from, int to) {
         int block = RATE / 5, best = to;
         double low = Double.MAX_VALUE;
@@ -70,10 +78,10 @@ final class Asr {
 
     /** The hearing that agrees most with the others. */
     private String hear(float[] audio, int start, int end) throws Exception {
-        long deadline = System.nanoTime() + BUDGET_MS * 1_000_000;
+        long began = System.nanoTime();
         List<String> found = new ArrayList<>();
         for (double pad : PADS) {
-            if (!found.isEmpty() && System.nanoTime() > deadline) break;
+            if (found.size() == 1 && 3 * (System.nanoTime() - began) > BUDGET_MS * 1_000_000) break; // two cannot vote
             int extra = (int) (pad * RATE);
             float[] padded = new float[end - start + 2 * extra];
             System.arraycopy(audio, start, padded, extra, end - start);

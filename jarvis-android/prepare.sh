@@ -25,11 +25,11 @@ rm -rf vendor/python/bin
 
 cp ../assets/tajik_asr/* vendor/assets/models/
 mv vendor/assets/models/NOTICE.txt vendor/assets/models/ASR_NOTICE.txt
-if [ ! -f vendor/assets/models/tts.onnx ]; then
+if [ ! -f vendor/assets/models/tts_back.onnx ]; then
   curl -fsSL -o "$TMP/model.onnx" "$VOICE/model.onnx"
   curl -fsSL -o "$TMP/tokens.txt" "$VOICE/tokens.txt"
-  "$TMP/venv/bin/python" -m pip install -q onnx numpy
-  "$TMP/venv/bin/python" tools/shrink_tts.py "$TMP/model.onnx" vendor/assets/models/tts.onnx
+  "$TMP/venv/bin/python" -m pip install -q onnx onnxruntime sympy numpy
+  "$TMP/venv/bin/python" tools/make_tts.py "$TMP/model.onnx" "$TMP/tokens.txt" vendor/assets/models
   cp "$TMP/tokens.txt" vendor/assets/models/tts_tokens.txt
 fi
 du -sh vendor/python vendor/assets

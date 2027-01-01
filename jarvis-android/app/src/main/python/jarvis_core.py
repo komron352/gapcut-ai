@@ -5,6 +5,7 @@ import json
 import logging
 import re
 
+import httpx
 from openjarvis.agents._stubs import AgentContext
 from openjarvis.agents.orchestrator import OrchestratorAgent
 from openjarvis.core.events import EventBus, EventType
@@ -37,6 +38,50 @@ If you do not know, say so honestly."""
 
 class _Engine(_OpenAICompatibleEngine):
     engine_id = "jarvis-online"
+
+    def __init__(self, host, key):
+        super().__init__(host, api_key=key, timeout=60.0)
+        self._client.close()
+        # The connection stays open between questions: opening it costs up to a second on a mobile network.
+        self._client = httpx.Client(base_url=self._host, timeout=httpx.Timeout(60.0, connect=10.0), headers=self._headers,
+                                    limits=httpx.Limits(keepalive_expiry=90))
+
+    def generate(self, messages, *, model, **options):
+        if "gpt-oss" in model:
+            options["reasoning_effort"] = "low"  # a spoken answer must come soon
+        for last in (False, True):  # a connection kept open may have been closed by the other side
+            try:
+                return super().generate(messages, model=model, **options)
+            except httpx.TransportError as error:
+                if last:
+                    raise EngineConnectionError(str(error)) from error
+
+
+_engine = (None, None)
+
+
+def _connect(settings):
+    """The engine for these settings, or None without a usable key."""
+    global _engine
+    key = (settings.get("key") or "").strip()
+    if not key or not key.isascii():
+        return None
+    host = settings.get("host") or PROVIDERS.get(settings.get("provider"), PROVIDERS["groq"])[0]
+    if _engine[0] != (host, key):
+        if _engine[1]:
+            _engine[1]._client.close()
+        _engine = ((host, key), _Engine(host, key))
+    return _engine[1]
+
+
+def warm(settings):
+    """Opens the connection while the person is still speaking."""
+    engine = _connect(json.loads(settings))
+    if engine:
+        try:
+            engine._client.head("/")
+        except httpx.HTTPError as error:
+            log.info("warm: %s", error)
 
 
 def _schema(**fields):
@@ -98,13 +143,13 @@ def _explain(error):
 def ask(text, history, settings, phone):
     """Everything comes and goes as JSON. history: [{role, text}] without the new question."""
     settings = json.loads(settings)
-    host, model = PROVIDERS.get(settings.get("provider"), PROVIDERS["groq"])
+    model = PROVIDERS.get(settings.get("provider"), PROVIDERS["groq"])[1]
     key = (settings.get("key") or "").strip()
     if not key:
         return json.dumps({"error": "Аввал калиди API-ро дар танзимот гузоред.", "settings": True})
-    if not key.isascii():
+    engine = _connect(settings)
+    if not engine:
         return json.dumps({"error": "Калиди API нодуруст аст. Онро аз нав нусха кунед.", "settings": True})
-    engine = _Engine(settings.get("host") or host, api_key=key, timeout=60.0)
     bus = EventBus()
     bus.subscribe(EventType.TOOL_CALL_START, lambda e: phone.event(json.dumps({"name": e.data["tool"], "phase": "start"})))
     bus.subscribe(EventType.TOOL_CALL_END, lambda e: phone.event(
@@ -124,8 +169,6 @@ def ask(text, history, settings, phone):
     except EngineConnectionError as error:
         log.warning("engine: %s", error)
         return json.dumps({"error": _explain(error)})
-    finally:
-        engine._client.close()
     answer = re.sub(r"[*`#]+", "", result.content or "").strip()
     if not answer:
         return json.dumps({"error": "Ҷавоб наомад. Бори дигар пурсед."})
