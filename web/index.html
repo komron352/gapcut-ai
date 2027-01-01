@@ -14,12 +14,13 @@
 .start strong{display:block;font:600 34px/1.12 Oswald,sans-serif;text-wrap:balance}
 .start p{margin:10px 0 20px;font-size:16px;max-width:34ch}
 .start span{display:block;border-radius:14px;background:var(--on);color:#fff;font-weight:700;font-size:17px;text-align:center;padding:15px}
+.brand small{display:block;min-height:18px;margin-top:5px;font:500 13px/18px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif;text-transform:none;color:var(--mu)}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div class="brand">OSONI <b>МОНТАЖ</b></div>
+    <div class="brand">OSONI <b>МОНТАЖ</b><small id="people"></small></div>
     <div class="langs"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="tg">TJ</button></div>
   </header>
 
@@ -52,9 +53,9 @@ const tg=window.Telegram&&Telegram.WebApp;
 if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#131110");tg.setBackgroundColor("#131110")}catch(e){}}
 const API="https://gapcut-ai.onrender.com",$=id=>document.getElementById(id);
 const T={
-ru:{startT:"Один ролик из ваших кадров",startS:"Загрузите одно или несколько видео. ИИ уберёт лишнее, добавит субтитры и картинки.",startB:"Начать монтаж",tokens:"Токены",balance:n=>"У вас: "+n,free:"без ограничений",tokensS:"Баланс и покупка",invite:"Пригласить друга",inviteS:"Отправьте ссылку на бота",kept:"Готовые ролики хранятся 2 дня, потом удаляются.",left:h=>h>=24?`Удалится через ${Math.floor(h/24)} д ${h%24} ч`:h>=1?`Удалится через ${h} ч`:"Скоро удалится",jobs:"Мои ролики",empty:"Здесь появятся ваши готовые ролики.",outside:"Откройте приложение через Telegram-бота, чтобы увидеть свои ролики.",failed:"Не удалось загрузить список роликов.",more:"Ещё",cover:"Обложка для видео",coverS:"Ваше фото и текст, остальное сделает ИИ",script:"Сценарий",scriptS:"ИИ напишет текст для видео",channel:"Наш канал",support:"Поддержка",send:"В чат",sent:"Отправлено",save:"Скачать",wait:"Подождите…",err:"Ошибка",
+ru:{people:n=>"👥 Пользователей: "+n,startT:"Один ролик из ваших кадров",startS:"Загрузите одно или несколько видео. ИИ уберёт лишнее, добавит субтитры и картинки.",startB:"Начать монтаж",tokens:"Токены",balance:n=>"У вас: "+n,free:"без ограничений",tokensS:"Баланс и покупка",invite:"Пригласить друга",inviteS:"Отправьте ссылку на бота",kept:"Готовые ролики хранятся 2 дня, потом удаляются.",left:h=>h>=24?`Удалится через ${Math.floor(h/24)} д ${h%24} ч`:h>=1?`Удалится через ${h} ч`:"Скоро удалится",jobs:"Мои ролики",empty:"Здесь появятся ваши готовые ролики.",outside:"Откройте приложение через Telegram-бота, чтобы увидеть свои ролики.",failed:"Не удалось загрузить список роликов.",more:"Ещё",cover:"Обложка для видео",coverS:"Ваше фото и текст, остальное сделает ИИ",script:"Сценарий",scriptS:"ИИ напишет текст для видео",channel:"Наш канал",support:"Поддержка",send:"В чат",sent:"Отправлено",save:"Скачать",wait:"Подождите…",err:"Ошибка",
  st:{queued:"В очереди",transcribing:"Распознаём речь",transcribed:"Готовим монтаж",rendering:"Монтируем",done:"Готово",error:"Ошибка"}},
-tg:{startT:"Аз кадрҳои шумо як ролик",startS:"Як ё якчанд видео бор кунед. ИИ қисмҳои нодаркорро мебурад, субтитр ва суратҳо илова мекунад.",startB:"Оғози монтаж",tokens:"Токенҳо",balance:n=>"Шумо доред: "+n,free:"бе маҳдудият",tokensS:"Баланс ва харид",invite:"Даъвати дӯст",inviteS:"Истиноди ботро фиристед",kept:"Видеоҳои тайёр 2 рӯз меистанд, баъд худашон нест мешаванд.",left:h=>h>=24?`Баъди ${Math.floor(h/24)} рӯзу ${h%24} соат нест мешавад`:h>=1?`Баъди ${h} соат нест мешавад`:"Ба зудӣ нест мешавад",jobs:"Видеоҳои ман",empty:"Видеоҳои тайёри шумо дар ин ҷо пайдо мешаванд.",outside:"Барои дидани видеоҳои худ барномаро аз боти Telegram кушоед.",failed:"Рӯйхати видеоҳо кушода нашуд.",more:"Боз",cover:"Обложка барои видео",coverS:"Акс ва матн аз шумо, боқиашро ИИ месозад",script:"Сенария",scriptS:"ИИ барои видео матн менависад",channel:"Канали мо",support:"Дастгирӣ",send:"Ба чат",sent:"Фиристода шуд",save:"Боргирӣ",wait:"Интизор шавед…",err:"Хато",
+tg:{people:n=>"👥 "+n+" корбар",startT:"Аз кадрҳои шумо як ролик",startS:"Як ё якчанд видео бор кунед. ИИ қисмҳои нодаркорро мебурад, субтитр ва суратҳо илова мекунад.",startB:"Оғози монтаж",tokens:"Токенҳо",balance:n=>"Шумо доред: "+n,free:"бе маҳдудият",tokensS:"Баланс ва харид",invite:"Даъвати дӯст",inviteS:"Истиноди ботро фиристед",kept:"Видеоҳои тайёр 2 рӯз меистанд, баъд худашон нест мешаванд.",left:h=>h>=24?`Баъди ${Math.floor(h/24)} рӯзу ${h%24} соат нест мешавад`:h>=1?`Баъди ${h} соат нест мешавад`:"Ба зудӣ нест мешавад",jobs:"Видеоҳои ман",empty:"Видеоҳои тайёри шумо дар ин ҷо пайдо мешаванд.",outside:"Барои дидани видеоҳои худ барномаро аз боти Telegram кушоед.",failed:"Рӯйхати видеоҳо кушода нашуд.",more:"Боз",cover:"Обложка барои видео",coverS:"Акс ва матн аз шумо, боқиашро ИИ месозад",script:"Сенария",scriptS:"ИИ барои видео матн менависад",channel:"Канали мо",support:"Дастгирӣ",send:"Ба чат",sent:"Фиристода шуд",save:"Боргирӣ",wait:"Интизор шавед…",err:"Хато",
  st:{queued:"Дар навбат",transcribing:"Сухан шинохта мешавад",transcribed:"Монтаж омода мешавад",rendering:"Монтаж мешавад",done:"Тайёр",error:"Хато"}}
 };
 let L="tg";
@@ -67,7 +68,7 @@ function render(){
   loadJobs();
 }
 let wallet=null;
-function showBalance(){$("tokensS").textContent=wallet?T[L].balance(wallet.unlimited?T[L].free:wallet.tokens):T[L].tokensS}
+function showBalance(){$("people").textContent=wallet&&wallet.people?T[L].people(wallet.people):"";$("tokensS").textContent=wallet?T[L].balance(wallet.unlimited?T[L].free:wallet.tokens):T[L].tokensS}
 Osoni.wallet().then(w=>{wallet=w;showBalance()}).catch(()=>{});
 let round=0,timer=0;
 async function loadJobs(){

@@ -108,7 +108,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.8.0"
+VERSION = "3.9.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -417,12 +417,37 @@ async def setup_bot_menu():
         logger.exception("Could not set the bot menu")
 
 
+PEOPLE_LINE = re.compile(r"\s*👥[^\n]*")
+
+
+async def show_people_forever():
+    """The number of users in the bot's profile. Telegram itself fills the line under the bot's name."""
+    shown = None
+    while True:
+        try:
+            count = len(WALLET.users) if await WALLET.wait(600) else 0
+            if count and count != shown:
+                now = (await bot.get_my_short_description()).short_description or ""
+                # The owner's own text stays; Telegram allows 120 characters.
+                text = (PEOPLE_LINE.sub("", now).strip() + f"\n👥 {count} корбар / пользователей").strip()
+                if len(text) > 120:
+                    logger.warning("No room for the number of users in the bot's short description")
+                elif text != now:
+                    await bot.set_my_short_description(short_description=text)
+                shown = count
+        except Exception:
+            logger.warning("Could not show the number of users", exc_info=True)
+        await asyncio.sleep(3600)
+
+
 @dp.message(CommandStart())
 async def start_handler(message: Message, command: CommandObject):
     inviter = re.fullmatch(r"r(\d{1,20})", command.args or "")
     await WALLET.wait()
     if inviter:
         WALLET.invited(message.from_user.id, inviter.group(1))
+    if WALLET.ready:
+        WALLET.user(message.from_user.id)  # counted as a user from now on
     await message.answer(
         f"🎬 <b>{BRAND}</b>\n\n"
         "Загрузите один или несколько кадров — ИИ соберёт готовый ролик: "
@@ -3107,42 +3132,56 @@ def pick_video_file(files):
     return min(small, key=lambda f: abs(int(f["width"]) - 720))
 
 
+# How the last call of each AI service ended; /health shows it, without any content.
+LAST_ANSWER = {"ai": "not used yet", "pictures": "not used yet"}
+
+
+def llm_routes():
+    """(address, key, model) to try in this order. The Groq key for speech also works as a reserve."""
+    routes = [(LLM_CHAT_URL, LLM_API_KEY, LLM_MODEL)] if LLM_CHAT_URL and LLM_API_KEY else []
+    if GROQ_API_KEY:
+        for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+            route = ("https://api.groq.com/openai/v1/chat/completions", GROQ_API_KEY, model)
+            if route not in routes:
+                routes.append(route)
+    return routes
+
+
 async def llm_json(client, system, user):
-    payload = {
-        "model": LLM_MODEL,
-        "temperature": 0,
-        "response_format": {"type": "json_object"},
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-    }
-    try:
-        response = await client.post(
-            LLM_CHAT_URL,
-            headers={"Authorization": f"Bearer {LLM_API_KEY}"},
-            json=payload,
-        )
-        if response.status_code == 429:
-            with suppress(ValueError):
-                await asyncio.sleep(min(20.0, max(1.0, float(response.headers.get("retry-after", "5")))))
-            response = await client.post(
-                LLM_CHAT_URL, headers={"Authorization": f"Bearer {LLM_API_KEY}"}, json=payload,
-            )
-        if response.status_code in (400, 404, 415, 422):
-            # Some models behind OpenAI-compatible gateways do not support JSON mode.
-            payload.pop("response_format")
-            response = await client.post(
-                LLM_CHAT_URL,
-                headers={"Authorization": f"Bearer {LLM_API_KEY}"},
-                json=payload,
-            )
-        if response.status_code != 200:
-            logger.warning("LLM json call: HTTP %s %s", response.status_code, response.text[:200])
-            return None
-        content = response.json()["choices"][0]["message"]["content"]
-        # Tolerate code fences and text around the JSON object.
-        return json.loads(content[content.index("{"):content.rindex("}") + 1])
-    except Exception:
-        logger.warning("LLM json call failed", exc_info=True)
-        return None
+    """The JSON answer of the first service that gives one, or None."""
+    problems = []
+    for url, key, model in llm_routes():
+        payload = {
+            "model": model,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        }
+        headers = {"Authorization": f"Bearer {key}"}
+        try:
+            response = await client.post(url, headers=headers, json=payload)
+            if response.status_code == 429:
+                with suppress(ValueError):
+                    await asyncio.sleep(min(20.0, max(1.0, float(response.headers.get("retry-after", "5")))))
+                response = await client.post(url, headers=headers, json=payload)
+            if response.status_code in (400, 404, 415, 422):
+                # Some models behind OpenAI-compatible gateways do not support JSON mode.
+                payload.pop("response_format")
+                response = await client.post(url, headers=headers, json=payload)
+            if response.status_code != 200:
+                logger.warning("LLM json call, %s: HTTP %s %s", model, response.status_code, response.text[:200])
+                problems.append(f"HTTP {response.status_code}")
+                continue
+            content = response.json()["choices"][0]["message"]["content"]
+            # Tolerate code fences and text around the JSON object.
+            answer = json.loads(content[content.index("{"):content.rindex("}") + 1])
+            LAST_ANSWER["ai"] = "ok" + (f", reserve after {', '.join(problems)}" if problems else "")
+            return answer
+        except Exception as error:
+            logger.warning("LLM json call failed, %s", model, exc_info=True)
+            problems.append(type(error).__name__)
+    LAST_ANSWER["ai"] = ", ".join(problems) or "no key"
+    return None
 
 
 async def find_candidates(client, query):
@@ -5343,11 +5382,12 @@ async def lifespan(app_instance):
     await setup_bot_menu()
     wallet_task = asyncio.create_task(WALLET.run())
     cleanup_task = asyncio.create_task(cleanup_loop())
+    people_task = asyncio.create_task(show_people_forever())
     logger.info("OSONI МОНТАЖ %s starting on port %s", VERSION, PORT)
     try:
         yield
     finally:
-        tasks = [cleanup_task, wallet_task] + ([polling_task] if polling_task else [])
+        tasks = [cleanup_task, wallet_task, people_task] + ([polling_task] if polling_task else [])
         for task in tasks:
             task.cancel()
             with suppress(asyncio.CancelledError, Exception):
@@ -5464,12 +5504,15 @@ async def flux_picture(client, prompt, width, height):
         )
         if response.status_code != 200:
             logger.error("Cloudflare FLUX failed: %s %s", response.status_code, response.text[:500])
+            LAST_ANSWER["pictures"] = f"HTTP {response.status_code}"
             return None
         encoded = (response.json().get("result") or {}).get("image") or ""
         picture = base64.b64decode(encoded.split(",", 1)[-1])
         Image.open(io.BytesIO(picture)).load()
+        LAST_ANSWER["pictures"] = "ok"
         return picture
-    except Exception:
+    except Exception as error:
+        LAST_ANSWER["pictures"] = type(error).__name__
         logger.exception("Cloudflare FLUX failed")
         return None
 
@@ -5542,7 +5585,7 @@ async def create_ai_cover(
     made_by_ai = False
     try:
         raw = None
-        if LLM_API_KEY and LLM_CHAT_URL:
+        if llm_routes():
             async with httpx.AsyncClient(timeout=30.0) as client:
                 raw = await llm_json(client, covers.BRIEF_PROMPT, title)
         brief = covers.read_brief(raw, title)
@@ -5869,6 +5912,7 @@ async def health():
             "speech_tajik": TAJIK_LOCAL,
             "ai_editor": bool(LLM_API_KEY and LLM_CHAT_URL), "images": bool(PIXABAY_API_KEY),
         },
+        "last_answer": LAST_ANSWER,
         "prices": {"video": tokens.VIDEO_COST, "cover": tokens.COVER_COST, "packs": tokens.PACKS},
     }
 
@@ -5897,7 +5941,7 @@ async def wallet_info(x_init_data: str = Header(default="")):
         "id": str(user["id"]), "tokens": account["t"], "unlimited": WALLET.unlimited(user["id"]),
         "invited": account.get("inv", 0), "invite_link": await invite_link(user["id"]),
         "video_cost": tokens.VIDEO_COST, "cover_cost": tokens.COVER_COST,
-        "invite_tokens": tokens.INVITE_TOKENS, "packs": tokens.PACKS,
+        "invite_tokens": tokens.INVITE_TOKENS, "packs": tokens.PACKS, "people": len(WALLET.users),
     }
 
 
