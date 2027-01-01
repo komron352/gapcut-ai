@@ -27,6 +27,7 @@ init_data may be sent as a form field or as the X-Init-Data header
 """
 
 import asyncio
+import bisect
 import difflib
 import base64
 import wave
@@ -104,7 +105,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.3.0"
+VERSION = "3.4.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -405,7 +406,7 @@ async def setup_bot_menu():
         )
         await bot.set_my_commands([
             BotCommand(command="start", description="Начать монтаж"),
-            BotCommand(command="tokens", description="Токены и приглашения"),
+            BotCommand(command="tokens", description="Токены"),
             BotCommand(command="help", description="Как это работает"),
         ])
     except Exception:
@@ -451,7 +452,8 @@ async def tokens_handler(message: Message):
     await message.answer(
         f"💎 <b>Токены: {balance}</b>\n\n"
         f"Монтаж — {tokens.VIDEO_COST}, обложка — {tokens.COVER_COST}.\n"
-        f"За каждого друга: +{tokens.INVITE_TOKENS}, когда он сделает первую работу.\n\n"
+        + (f"За каждого друга: +{tokens.INVITE_TOKENS}, когда он сделает первую работу.\n"
+           if tokens.INVITE_TOKENS else "") + "\n"
         f"Ваша ссылка:\n{await invite_link(user_id)}",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[page_button("Купить токены", "tokens.html")]]),
     )
@@ -1189,9 +1191,8 @@ def plan_chunks(duration, silences):
 # =========================================================
 #
 # Rules that keep subtitles safe:
-# * only single words are replaced (1:1), so word timings never change;
-# * a fix must look like the original word (similarity check);
-# * every changed word keeps its original in word["orig"] so the user can undo.
+# * a fix must sound like the original (similarity check);
+# * a repaired line takes its timing from the letters that it shares with the recognised one.
 
 CORRECT_LLM = os.getenv("CORRECT_LLM", "1").strip() != "0"
 TG_MAP = str.maketrans({
@@ -1419,11 +1420,111 @@ async def llm_fixes(words, language, glossary, second=""):
         return {}
 
 
+REWRITE_PROMPT = """You repair speech recognition of spoken Tajik (often mixed with Russian words).
+The recogniser does not know Tajik well: it splits one word into pieces, glues words together and writes
+Russian-looking nonsense by sound. You get numbered tokens, and sometimes other hearings of the same speech.
+Read everything ALOUD in your mind, find the real Tajik sentence that sounds like this, and write it in standard
+Tajik Cyrillic orthography with ғ ӣ қ ӯ ҳ ҷ, correct word borders, endings (-ро, -и, -ҳо, -ам, -ед, -анд) and punctuation.
+Return JSON {"lines":[{"from":first token,"to":last token,"text":"repaired words"}]}.
+Lines are in order, do not overlap and together cover every token; one line is 3-10 tokens.
+Keep every spoken word and the speaker's own colloquial wording; add, translate or drop nothing. Russian and English words that
+were really spoken stay as they are (видео, интернет, полный, YouTube). Names and brands: %s.
+Numbers stay as digits. When you cannot tell what was said, copy the tokens unchanged.
+Examples of the sound-alikes: "машин дусдорго" = "мошиндӯстдорҳо", "мехох эд" = "мехоҳед", "том етони ки" = "ту метавонӣ ки",
+"чашымрасад" = "чашм расад", "сайфай махсиси худ рокшодэм" = "саҳифаи махсуси худро кушодем"."""
+
+
+def sound_key(text):
+    """Letters only, with the ones that recognisers confuse made equal."""
+    return tg_key(text).translate(str.maketrans({"э": "е", "ё": "е", "ы": "и", "й": "и", "о": "а", "ъ": "", "ь": ""}))
+
+
+def rewrite_line(part, text):
+    """Words of the repaired text with the timing of the recognised ones, or None when it is another text."""
+    fresh = [w for w in str(text).split() if core_token(w)]
+    old, new = [sound_key(w["word"]) for w in part], [sound_key(w) for w in fresh]
+    a, b = "".join(old), "".join(new)
+    if not a or not b or not 0.65 <= len(b) / len(a) <= 1.5:
+        return None
+    matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    if matcher.ratio() < 0.55:
+        return None
+    # Time of every letter of the old text, then of the new one through the letters they share.
+    times = []
+    for item, key in zip(part, old):
+        span = item["end"] - item["start"]
+        times += [(item["start"] + span * n / len(key), item["start"] + span * (n + 1) / len(key)) for n in range(len(key))]
+    anchors = [(m.b + n, m.a + n) for m in matcher.get_matching_blocks() for n in range(m.size)]
+    xs, ys = [x for x, _ in anchors], [y for _, y in anchors]
+
+    def letter(position):
+        """Index in the old text for a letter of the new one."""
+        after = bisect.bisect_left(xs, position)
+        if after < len(xs) and xs[after] == position:
+            return ys[after]
+        x0, y0 = (xs[after - 1], ys[after - 1]) if after else (-1, -1)
+        x1, y1 = (xs[after], ys[after]) if after < len(xs) else (len(b), len(a))
+        return min(len(a) - 1, max(0, round(y0 + (position - x0) * (y1 - y0) / (x1 - x0))))
+
+    result, cursor = [], 0
+    for word, key in zip(fresh, new):
+        first, last = letter(min(cursor, len(b) - 1)), letter(min(len(b) - 1, cursor + max(1, len(key)) - 1))
+        cursor += len(key)
+        start = max(times[first][0], result[-1]["end"] if result else part[0]["start"])
+        end = max(times[last][1], start + 0.06)
+        entry = {"word": word, "start": start, "end": end}
+        if "lang" in part[0]:
+            entry["lang"] = part[0]["lang"]
+        result.append(entry)
+    # Keep the line inside its own time.
+    low, high = part[0]["start"], part[-1]["end"]
+    for entry in reversed(result):
+        entry["end"] = min(entry["end"], high)
+        entry["start"] = high = min(entry["start"], entry["end"] - 0.05)
+    if high < low:
+        step = (part[-1]["end"] - low) / len(result)
+        for number, entry in enumerate(result):
+            entry["start"], entry["end"] = low + step * number, low + step * (number + 1)
+    return result
+
+
+async def rewrite_transcript(words, glossary, others=()):
+    """Let the LLM find the sentence behind badly heard Tajik. Changes words in place; True when it worked."""
+    if not (CORRECT_LLM and LLM_API_KEY and LLM_CHAT_URL) or len(words) < 3 or len(words) > 400:
+        return False
+    listing = " ".join(f"{i}:{w['word']}" for i, w in enumerate(words))
+    for text in others:
+        if text:
+            listing += "\n\nAnother hearing: " + text[:3000]
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        raw = await llm_json(client, REWRITE_PROMPT % (", ".join(glossary or []) or "none given"), listing)
+    lines = raw.get("lines") if isinstance(raw, dict) else None
+    result, following, repaired = [], 0, 0
+    for line in lines if isinstance(lines, list) else []:
+        try:
+            first, last, text = int(line["from"]), int(line["to"]), str(line["text"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not following <= first <= last < len(words):
+            continue
+        result += words[following:first]
+        part = clean_script(rewrite_line(words[first:last + 1], text) or [])
+        repaired += bool(part)
+        result += part or words[first:last + 1]
+        following = last + 1
+    if not repaired:
+        return False
+    words[:] = normalize_words(result + words[following:])
+    logger.info("Transcript rewritten: %s of %s lines", repaired, len(lines))
+    return True
+
+
 async def correct_transcript(words, language, glossary, second=""):
-    """Dictionary, glossary and LLM spelling fixes. Never changes timings or word count."""
+    """Sentence repair for Tajik, then dictionary and glossary. Timings stay with the sound."""
+    rewritten = language != "ru" and await rewrite_transcript(words, glossary, [second])
     changed = dictionary_fixes(words)
     changed += glossary_fixes(words, glossary or [])
-    fixes = await llm_fixes(words, language, glossary or [], second)
+    fixes = {} if rewritten else await llm_fixes(words, language, glossary or [], second)
     limit = max(3, int(len(words) * 0.25))
     for index, new in sorted(fixes.items())[:limit]:
         item = words[index]
@@ -1435,8 +1536,6 @@ async def correct_transcript(words, language, glossary, second=""):
             changed += 1
     logger.info("Spelling fixes applied: %s", changed)
     return changed
-
-
 
 
 async def elevenlabs_transcribe(client, audio_path, language, glossary):
@@ -4857,9 +4956,13 @@ def get_job(job_id, user):
 def charge(job_id, user_id, cost):
     """Take the tokens for a job or explain what to do."""
     if not WALLET.reserve(job_id, user_id, cost):
+        if not WALLET.ready:
+            raise HTTPException(status_code=503, detail=(
+                "Баланс сейчас недоступен. Попробуйте через минуту. / "
+                "Баланс ҳоло дастрас нест. Баъди як дақиқа кӯшиш кунед."))
         raise HTTPException(status_code=402, detail=(
-            f"Токены закончились: нужно {cost}. Купите токены или пригласите друга. / "
-            f"Токен намерасад: {cost} лозим аст. Токен харед ё дӯстро даъват кунед."
+            f"Токены закончились: нужно {cost}. Купите токены. / "
+            f"Токен намерасад: {cost} лозим аст. Токен харед."
         ))
 
 

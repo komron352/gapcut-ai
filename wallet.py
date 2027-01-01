@@ -41,8 +41,10 @@ def _packs(text):
 
 VIDEO_COST = _number("VIDEO_COST", 2)
 COVER_COST = _number("COVER_COST", 1)
-FREE_TOKENS = _number("FREE_TOKENS", 4)
-INVITE_TOKENS = _number("INVITE_TOKENS", 2)
+# Nothing is given for free: a new account starts at zero and buys tokens.
+FREE_TOKENS = _number("WELCOME_TOKENS", 0)
+INVITE_TOKENS = _number("INVITE_REWARD", 0)
+OLD_WELCOME = 4  # what new accounts got before; see take_welcome_back
 PACKS = _packs(os.getenv("TOKEN_PACKS", "")) or _packs("10:100,30:250,100:700")
 KEEP_SECONDS = 2 * 86400
 # Accounts that never pay, besides OWNER_TELEGRAM_ID.
@@ -79,6 +81,7 @@ class Wallet:
 
     def reset(self):
         self.users, self.charges, self.pending, self.videos = {}, {}, {}, {}
+        self.welcome_taken = False
 
     @property
     def ready(self):
@@ -97,7 +100,7 @@ class Wallet:
     def dump(self):
         return json.dumps({
             "v": 1, "at": time.time(), "users": self.users, "charges": self.charges,
-            "pending": self.pending, "videos": self.videos,
+            "pending": self.pending, "videos": self.videos, "welcome_taken": self.welcome_taken,
         }, ensure_ascii=False, separators=(",", ":")).encode()
 
     async def load(self):
@@ -123,14 +126,29 @@ class Wallet:
             self.users, self.charges = data["users"], data["charges"]
             self.pending, self.videos = data["pending"], data["videos"]
             self.message_id = int(message_id)
+            self.welcome_taken = bool(data.get("welcome_taken"))
         for job_id in list(self.pending):  # jobs that a restart interrupted
             self.refund(job_id)
         self.payments_seen = 0
         await self.check_payments()
+        self.take_welcome_back()
         self.loaded.set()
         self.touch()
         await self.save()
         logger.info("Wallet loaded: %s users", len(self.users))
+
+    def take_welcome_back(self):
+        """Once: remove the free tokens that accounts got earlier and did not spend.
+
+        Anyone who bought something, or has more than the gift (added by the owner), keeps everything.
+        The removed amount stays in the account as "gift", so it can be given back."""
+        if self.welcome_taken or FREE_TOKENS:
+            return
+        buyers = {entry[0] for entry in self.charges.values()}
+        for key, account in self.users.items():
+            if key not in buyers and 0 < account["t"] <= OLD_WELCOME and not self.unlimited(key):
+                account["gift"], account["t"] = account["t"], 0
+        self.welcome_taken = True
 
     def touch(self):
         self.changes += 1
@@ -213,10 +231,10 @@ class Wallet:
         return str(user_id) == self.owner or str(user_id) in FREE_USERS
 
     def reserve(self, job_id, user_id, cost):
-        """Take the tokens for a job. False when there are not enough."""
-        if not self.ready or cost <= 0 or self.unlimited(user_id):
+        """Take the tokens for a job. False when there are not enough or the balance is unknown."""
+        if cost <= 0 or self.unlimited(user_id):
             return True
-        if self.user(user_id)["t"] < cost:
+        if not self.ready or self.user(user_id)["t"] < cost:
             return False
         self.add(user_id, -cost)
         self.pending[job_id] = [str(user_id), cost]
@@ -234,10 +252,11 @@ class Wallet:
             self.touch()
         account = self.users.get(str(user_id)) if self.ready else None
         inviter = account.pop("ref", None) if account else None
-        if inviter:
+        if inviter and INVITE_TOKENS:
             self.add(inviter, INVITE_TOKENS)
             self.users[inviter]["inv"] = self.users[inviter].get("inv", 0) + 1
-        return inviter
+            return inviter
+        return None
 
     def invited(self, user_id, inviter):
         """Remember who invited a new user; old users and oneself do not count."""
