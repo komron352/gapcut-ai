@@ -42,6 +42,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import unicodedata
 import uuid
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
@@ -863,6 +864,35 @@ def normalize_words(words):
     return cleaned
 
 
+# Letters of other Cyrillic alphabets that Whisper mixes into Tajik and Russian speech.
+FOREIGN_LETTERS = str.maketrans({
+    "і": "и", "І": "И", "ї": "и", "Ї": "И", "є": "е", "Є": "Е", "ґ": "г", "Ґ": "Г",
+    "ѓ": "г", "Ѓ": "Г", "ҕ": "ғ", "Ҕ": "Ғ", "ӷ": "ғ", "Ӷ": "Ғ", "ќ": "қ", "Ќ": "Қ",
+    "ҡ": "қ", "Ҡ": "Қ", "ҝ": "қ", "Ҝ": "Қ", "ң": "н", "Ң": "Н", "ү": "у", "Ү": "У",
+    "ұ": "у", "Ұ": "У", "ў": "ӯ", "Ў": "Ӯ", "һ": "ҳ", "Һ": "Ҳ", "ө": "ӯ", "Ө": "Ӯ",
+    "ә": "а", "Ә": "А", "ј": "й", "Ј": "Й", "љ": "л", "њ": "н", "џ": "ҷ", "ћ": "ч", "ђ": "ҷ",
+})
+ALLOWED_LETTERS = set(
+    "абвгдеёжзийклмнопрстуфхцчшщъыьэюяғӣқӯҳҷ"
+    "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯҒӢҚӮҲҶ"
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    "0123456789.,!?…:;%$€₽№+-–—/@#&'’\"«»()"
+)
+
+
+def clean_script(words):
+    """Keep only characters that belong to Tajik, Russian and Latin text."""
+    result = []
+    for item in words:
+        text = unicodedata.normalize("NFC", str(item.get("word", "")))
+        text = "".join(
+            ch for ch in text.translate(FOREIGN_LETTERS) if ch in ALLOWED_LETTERS
+        )
+        if core_token(text) or text in ("%", "$", "+"):
+            result.append(dict(item, word=text))
+    return result
+
+
 def parse_groq_result(result, offset=0.0, prompt=""):
     segments = result.get("segments") or []
     silent_ranges = []
@@ -1342,7 +1372,7 @@ async def transcribe_video(audio_path, work_dir, language, audio_duration, repor
                 words.extend(chosen["words"])
                 detected.append({"start": start, "end": end, "lang": lang})
 
-    words = normalize_words(words)
+    words = normalize_words(clean_script(words))
     if not words:
         raise UserError("Не удалось распознать речь в видео.", 422)
 
@@ -2680,9 +2710,20 @@ async def llm_json(client, system, user):
             headers={"Authorization": f"Bearer {LLM_API_KEY}"},
             json=payload,
         )
+        if response.status_code in (400, 404, 415, 422):
+            # Some models behind OpenAI-compatible gateways do not support JSON mode.
+            payload.pop("response_format")
+            response = await client.post(
+                LLM_CHAT_URL,
+                headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+                json=payload,
+            )
         if response.status_code != 200:
+            logger.warning("LLM json call: HTTP %s %s", response.status_code, response.text[:200])
             return None
-        return json.loads(response.json()["choices"][0]["message"]["content"])
+        content = response.json()["choices"][0]["message"]["content"]
+        # Tolerate code fences and text around the JSON object.
+        return json.loads(content[content.index("{"):content.rindex("}") + 1])
     except Exception:
         logger.warning("LLM json call failed", exc_info=True)
         return None
@@ -5647,6 +5688,34 @@ async def download_job(
         media_type="video/mp4",
         filename="GAPCUT_AI.mp4",
     )
+
+
+@app.post("/api/jobs/{job_id}/retext", status_code=202)
+async def rerender_with_text(
+    job_id: str, lines: str = Form(...), x_init_data: str = Header(default=""),
+):
+    """Render again with the corrected transcript and the original settings."""
+    job = get_job(job_id, require_user(x_init_data))
+    if job["status"] in ACTIVE_STATES or job.get("delivery") == "sending":
+        raise HTTPException(status_code=409, detail="Видео ҳоло коркард шуда истодааст. Каме интизор шавед.")
+    if not job.get("words"):
+        raise HTTPException(status_code=409, detail="Матни видео ҳанӯз тайёр нест.")
+    try:
+        words = lines_to_words(json.loads(lines), job["duration"])
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Неверный формат текста.")
+    except UserError as error:
+        raise HTTPException(status_code=400, detail=error.message)
+    options = dict(job.get("render_options") or {})
+    if options.get("broll", "auto") != "off":
+        options["cards"] = list(job.get("cards") or [])
+    job["delivery"], job["delivery_error"] = "", ""
+    touch(job, words=words, lines=make_lines(words), status="rendering",
+          stage="В очереди", progress=0, error=None)
+    spawn(run_render_job(
+        job, job.get("render_style", "neon"), job.get("render_format", "9:16"), None, options,
+    ))
+    return public_job(job)
 
 
 @app.api_route("/api/jobs/{job_id}/file", methods=["GET", "HEAD"])

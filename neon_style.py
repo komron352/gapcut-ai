@@ -47,7 +47,7 @@ ICON_WORDS = (
     ("user", "одам мизоҷ клиент люди муштар обуна подпис"),
 )
 ICONS = tuple(name for name, _ in ICON_WORDS) + ("star",)
-CTA_WORDS = ("нависед", "бинависед", "обуна", "занг", "whatsapp", "ватсап", "вотсап",
+CTA_WORDS = ("навис", "навиз", "фиристед", "фолов", "обуна", "занг", "whatsapp", "ватсап", "вотсап",
              "пишите", "напишите", "подпис", "звоните", "директ", "коммент", "ссылк",
              "суроға", "telegram", "телеграм")
 NUMBER_WORDS = {"як", "ду", "се", "чор", "панҷ", "шаш", "ҳафт", "ҳашт", "нӯҳ", "даҳ",
@@ -75,11 +75,26 @@ def _join(words):
 
 
 def _trim(text, limit=34):
-    text = re.sub(r"\s+", " ", str(text or "")).strip(" ,.;:—-")
+    text = re.sub(r"\s+", " ", printable(text)).strip(" ,.;:—-")
     if len(text) <= limit:
         return text
     cut = text[:limit + 1].rsplit(" ", 1)[0]
     return (cut or text[:limit]).strip(" ,.;:—-")
+
+
+@lru_cache(maxsize=512)
+def _has_glyph(ch):
+    """False when the font would draw the "missing glyph" box."""
+    if ch.isspace():
+        return True
+    face = font(40, 600)
+    box = face.getmask("\U0010FFFF")
+    mask = face.getmask(ch)
+    return mask.size != box.size or bytes(mask) != bytes(box)
+
+
+def printable(text):
+    return "".join(ch for ch in str(text or "") if _has_glyph(ch))
 
 
 def pick_icon(text, used=()):
@@ -352,10 +367,26 @@ def clean_beats(raw, words, duration):
     return result
 
 
+def _with_contact(beats, contact, duration):
+    """The user entered a contact but no call to action was recognised: show it at the end."""
+    start = duration - 2.8
+    kept = []
+    for beat in beats:
+        end = min(beat["end"], start)
+        if end - beat["start"] >= 0.9 and beat["key_at"] <= end - 0.5:
+            kept.append(dict(beat, end=end))
+    kept.append({"type": "cta", "from": 0, "to": 0, "key": 0, "icon": "chat", "start": start,
+                 "key_at": start, "end": duration + 1, "lead": "Тамос бо мо", "big": _trim(contact, 28),
+                 "contact": "", "plain": True})
+    return kept
+
+
 async def plan_beats(words, duration, ask_llm=None, contact=""):
     """ask_llm: async callable(system, user) -> dict or None."""
+    words[:] = [w for w in (dict(w, word=printable(w["word"])) for w in words) if _bare(w["word"])]
     if not words:
         return []
+    contact = printable(contact).strip()
     beats = []
     if ask_llm:
         listing = "\n".join(f"{i}\t{w['start']:.2f}\t{w['word']}" for i, w in enumerate(words))
@@ -365,11 +396,16 @@ async def plan_beats(words, duration, ask_llm=None, contact=""):
                 beats = clean_beats(answer.get("beats"), words, duration)
         except Exception:
             logger.warning("Neon plan: LLM answer was not usable", exc_info=True)
+    source = "LLM"
     if len(beats) < max(2, duration / 12):
+        source = "rules"
         beats = clean_beats(rule_beats(words, duration), words, duration)
     for beat in beats:
         if beat["type"] == "cta":
             beat["contact"] = _trim(contact, 28) or find_contact(words)
+    if contact and duration >= 7 and not any(b["type"] == "cta" for b in beats):
+        beats = _with_contact(beats, contact, duration)
+    logger.info("Neon plan (%s): %s", source, ", ".join(b["type"] for b in beats))
     return beats
 
 
@@ -1023,7 +1059,8 @@ class Neon:
             blit(frame, text_sprite(tuple(lines), size, 400, color=(222, 222, 226)), cx, y,
                  ease((local - 0.2) / 0.3))
         y += 62 * u
-        size, lines = wrap_fit("“" + beat["big"].strip("“”\"«»") + "”", 78 * u, 700, w * 0.88)
+        title = beat["big"] if beat.get("plain") else "“" + beat["big"].strip("“”\"«»") + "”"
+        size, lines = wrap_fit(title, 78 * u, 700, w * 0.88)
         if local > 0.25:
             self.sweep_title(frame, lines, size, cx, y, local - 0.25, period=1.5)
         contact = beat.get("contact")
