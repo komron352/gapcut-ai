@@ -50,6 +50,7 @@ import time
 import unicodedata
 import uuid
 from contextlib import asynccontextmanager, suppress
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlparse
 
@@ -108,7 +109,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.10.1"
+VERSION = "3.11.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -535,6 +536,7 @@ async def payment_handler(message: Message):
     await notify(
         OWNER_TELEGRAM_ID,
         f"💰 Фурӯш: {payment.total_amount} ⭐ — харидор <code>{message.from_user.id}</code>\n"
+        "Звездаҳо дар баланси бот ҳастанд: /sales\n"
         f"Баргардонидани пул: <code>/refund {charge_id}</code>",
     )
 
@@ -576,6 +578,40 @@ async def refund_handler(message: Message, command: CommandObject):
         return
     WALLET.take_back(charge_id)
     await message.answer(f"✅ {entry[2]} ⭐ баргардонида шуд.")
+
+
+@dp.message(Command("sales"))
+async def sales_handler(message: Message):
+    """Owner only: the bot's own Stars balance and the last payments, straight from Telegram."""
+    if str(message.from_user.id) != OWNER_TELEGRAM_ID:
+        return
+    try:
+        balance = (await bot.get_my_star_balance()).amount
+        items = []
+        while True:  # oldest first
+            page = (await bot.get_star_transactions(offset=len(items), limit=100)).transactions
+            items += page
+            if len(page) < 100:
+                break
+    except Exception as error:
+        logger.exception("Could not read the Stars balance")
+        await message.answer(f"Telegram балансро надод: {html.escape(str(error)[:200])}")
+        return
+    rows = []
+    for item in reversed(items):
+        partner, sign = (item.source, "+") if item.source else (item.receiver, "−")
+        user = getattr(partner, "user", None)
+        who = (f"{html.escape(user.full_name)} (<code>{user.id}</code>)" if user
+               else "баровардан" if sign == "−" else "дигар")
+        if user and sign == "−":
+            who = "баргардонида шуд: " + who
+        # Dushanbe time, UTC+5
+        rows.append(f"{(item.date + timedelta(hours=5)):%d.%m %H:%M}  {sign}{item.amount} ⭐  {who}")
+    await message.answer(
+        f"💰 Дар баланси бот: <b>{balance} ⭐</b>\n\n"
+        + ("\n".join(rows[:15]) or "Ҳанӯз харид нест.")
+        + "\n\nИн звездаҳо дар баланси бот ҳастанд, на дар звездаҳои шахсии шумо."
+    )
 
 
 @dp.message(F.video | F.document)
