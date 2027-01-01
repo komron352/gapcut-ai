@@ -111,7 +111,7 @@ void main(){
     idle: [1, .55, 0, 0, 0], listening: [2.2, 1.15, 0, 0, 0], recognizing: [5, .9, .8, .7, 0],
     thinking: [7, .9, 1, 1, 0], executing: [4, 1.05, 0, 0, 1], speaking: [2, 1, 0, 0, 0]
   };
-  let canvas, gl, at = {}, state = "idle", since = 0, last = 0, drawn = 0, spin = 0, clock = 0, running = false;
+  let canvas, gl, at = {}, state = "idle", since = 0, last = 0, drawn = 0, spin = 0, clock = 0, running = false, shown = true;
   let look = LOOK.idle.slice(), level = 0, wantLevel = 0, load = 0, check = 0, checking = false, heardAt = 0;
   const wave = new Float32Array(N), want = new Float32Array(N);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -177,7 +177,7 @@ void main(){
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function wake() {
-    const should = !document.hidden && canvas.offsetParent !== null;
+    const should = !document.hidden && shown;
     if (should && !running) { running = true; last = performance.now(); drawn = 0; requestAnimationFrame(frame); }
     running = should;
   }
@@ -191,7 +191,7 @@ void main(){
       wake();
     },
     /** Move the core to another page; it sleeps when its page is not visible. */
-    place(parent) { if (parent && canvas.parentNode !== parent) parent.prepend(canvas); wake(); },
+    place(parent) { shown = !!parent; if (parent && canvas.parentNode !== parent) parent.prepend(canvas); wake(); },
     state(next) { if (next !== state) { state = next; since = performance.now(); } },
     /** Real sound: loudness 0..1 and 32 samples -1..1. */
     sound(loudness, samples) {
