@@ -102,7 +102,7 @@ except ImportError:  # the styles with motion graphics need numpy and Pillow
 
 load_dotenv()
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
@@ -442,7 +442,7 @@ async def tokens_handler(message: Message):
     if not await WALLET.wait():
         await message.answer("Баланс сейчас недоступен. Попробуйте через минуту.")
         return
-    balance = "без ограничений" if str(user_id) == OWNER_TELEGRAM_ID else WALLET.user(user_id)["t"]
+    balance = "без ограничений" if WALLET.unlimited(user_id) else WALLET.user(user_id)["t"]
     await message.answer(
         f"💎 <b>Токены: {balance}</b>\n\n"
         f"Монтаж — {tokens.VIDEO_COST}, обложка — {tokens.COVER_COST}.\n"
@@ -5198,33 +5198,38 @@ CLOUDFLARE_FLUX_MODEL = os.getenv(
 ).strip()
 
 
-async def cover_picture(title, brief, photos, fmt):
-    """Scene made by FLUX around the user's photos; None when the service cannot do it now."""
-    if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
-        return None
-    width, height = ("768", "1365") if fmt == "9:16" else ("1365", "768")
+async def cover_object(client, thing):
+    """One object for the cover, made by FLUX from its description; None when that is impossible now."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(150.0, connect=25.0)) as client:
-            response = await client.post(
-                "https://api.cloudflare.com/client/v4/accounts/"
-                f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/{CLOUDFLARE_FLUX_MODEL}",
-                headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"},
-                data={
-                    "prompt": covers.picture_prompt(title, brief, len(photos), fmt),
-                    "width": width, "height": height, "guidance": "4",
-                },
-                files={f"input_image_{i}": (f"photo{i}.jpg", data, "image/jpeg") for i, data in enumerate(photos)},
-            )
+        response = await client.post(
+            "https://api.cloudflare.com/client/v4/accounts/"
+            f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/{CLOUDFLARE_FLUX_MODEL}",
+            headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"},
+            # The model only takes multipart forms, also without files.
+            files={name: (None, value) for name, value in {
+                "prompt": covers.object_prompt(thing), "width": "768", "height": "768",
+            }.items()},
+        )
         if response.status_code != 200:
             logger.error("Cloudflare FLUX failed: %s %s", response.status_code, response.text[:500])
             return None
         encoded = (response.json().get("result") or {}).get("image") or ""
-        picture = base64.b64decode(encoded.split(",", 1)[-1])
-        Image.open(io.BytesIO(picture)).verify()
-        return picture
+        picture = Image.open(io.BytesIO(base64.b64decode(encoded.split(",", 1)[-1])))
+        cut = await asyncio.to_thread(covers.cut_out, picture)
+        if cut is None:
+            logger.warning("Could not cut out the cover object: %s", thing)
+        return cut
     except Exception:
         logger.exception("Cloudflare FLUX failed")
         return None
+
+
+async def cover_objects(things):
+    if not things or not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
+        return []
+    async with httpx.AsyncClient(timeout=httpx.Timeout(100.0, connect=25.0)) as client:
+        made = await asyncio.gather(*(cover_object(client, thing) for thing in things))
+    return [item for item in made if item is not None]
 
 
 @app.post("/api/covers/create")
@@ -5234,7 +5239,7 @@ async def create_ai_cover(
     fmt: str = Form("9:16"),
     x_init_data: str = Header(default=""),
 ):
-    """Cover from the user's photos and headline. The AI works out the scene from the headline."""
+    """The user's own photo, untouched, with a 3D headline and objects the AI picks for the topic."""
     user = require_user(x_init_data)
     if covers is None:
         raise HTTPException(status_code=503, detail="Обложки сейчас недоступны.")
@@ -5250,7 +5255,8 @@ async def create_ai_cover(
             raise HTTPException(status_code=413, detail="Фото больше 15 МБ. / Акс аз 15 МБ калон аст.")
         photos.append(data)
     try:
-        small = [await asyncio.to_thread(covers.reference, data) for data in photos]
+        extra = [await asyncio.to_thread(lambda d=data: covers.sticker(covers.open_photo(d))) for data in photos[1:]]
+        await asyncio.to_thread(covers.open_photo, photos[0])
     except Exception:
         raise HTTPException(status_code=400, detail="Фото не открывается. Выберите JPG или PNG. / Акс кушода нашуд.")
 
@@ -5264,14 +5270,15 @@ async def create_ai_cover(
             async with httpx.AsyncClient(timeout=30.0) as client:
                 raw = await llm_json(client, covers.BRIEF_PROMPT, title)
         brief = covers.read_brief(raw, title)
-        picture = await cover_picture(title, brief, small, fmt)
-        cover = await asyncio.to_thread(covers.compose, picture or photos[0], title, fmt, brief)
-        made_by_ai = bool(picture)
+        # The user's other photos come first, the AI fills the places that are left.
+        things = extra + await cover_objects(brief["objects"][:2 - len(extra)])
+        cover = await asyncio.to_thread(covers.compose, photos[0], title, fmt, brief, things)
+        made_by_ai = bool(things)
     except Exception:
         logger.exception("Cover failed")
         raise HTTPException(status_code=500, detail="Обложка не получилась. Токен возвращён. / Обложка нашуд, токен баргашт.")
     finally:
-        # Without the AI scene the user still gets the photo with the headline, but for free.
+        # Without any object the user still gets the photo with the headline, but for free.
         if made_by_ai:
             work_done(work_id, user["id"])
         else:
@@ -5600,7 +5607,7 @@ async def wallet_info(x_init_data: str = Header(default="")):
         raise HTTPException(status_code=503, detail="Баланс сейчас недоступен. Попробуйте через минуту.")
     account = WALLET.user(user["id"])
     return {
-        "id": str(user["id"]), "tokens": account["t"], "unlimited": is_owner(user),
+        "id": str(user["id"]), "tokens": account["t"], "unlimited": WALLET.unlimited(user["id"]),
         "invited": account.get("inv", 0), "invite_link": await invite_link(user["id"]),
         "video_cost": tokens.VIDEO_COST, "cover_cost": tokens.COVER_COST,
         "invite_tokens": tokens.INVITE_TOKENS, "packs": tokens.PACKS,

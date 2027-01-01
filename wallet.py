@@ -12,6 +12,7 @@ import io
 import json
 import logging
 import os
+import re
 import time
 
 from aiogram.types import (
@@ -44,6 +45,8 @@ FREE_TOKENS = _number("FREE_TOKENS", 4)
 INVITE_TOKENS = _number("INVITE_TOKENS", 2)
 PACKS = _packs(os.getenv("TOKEN_PACKS", "")) or _packs("10:100,30:250,100:700")
 KEEP_SECONDS = 2 * 86400
+# Accounts that never pay, besides OWNER_TELEGRAM_ID.
+FREE_USERS = {"5475524665", *re.findall(r"\d+", os.getenv("FREE_USER_IDS", ""))}
 
 FILE_NAME = "osoni_data.json"
 CAPTION = "⚠️ Ин файлро нест накунед: токенҳои одамон ва рӯйхати видеоҳо дар ин ҷоянд."
@@ -206,9 +209,12 @@ class Wallet:
         self.touch()
         return account["t"]
 
+    def unlimited(self, user_id):
+        return str(user_id) == self.owner or str(user_id) in FREE_USERS
+
     def reserve(self, job_id, user_id, cost):
         """Take the tokens for a job. False when there are not enough."""
-        if not self.ready or cost <= 0 or str(user_id) == self.owner:
+        if not self.ready or cost <= 0 or self.unlimited(user_id):
             return True
         if self.user(user_id)["t"] < cost:
             return False

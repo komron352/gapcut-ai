@@ -7,7 +7,7 @@ Telegram bot and Mini App for AI-assisted video editing and Reels covers.
 - New user: `FREE_TOKENS` (4). One video costs `VIDEO_COST` (2), one cover `COVER_COST` (1). A failed job returns its tokens.
 - Packs are sold for Telegram Stars: `TOKEN_PACKS`, `tokens:stars` separated by commas (`10:100,30:250,100:700`).
 - Inviter reward: `INVITE_TOKENS` (2), after the friend's first finished work.
-- All of these are optional Render environment variables. The owner (`OWNER_TELEGRAM_ID`) is never charged.
+- All of these are optional Render environment variables. The owner (`OWNER_TELEGRAM_ID`) and the accounts in `FREE_USER_IDS` are never charged.
 - Owner commands in the bot: `/give <user id> <tokens>` and `/refund <payment id>`.
 
 Render wipes the disk on restart, so balances and the list of finished videos live in `osoni_data.json`, a pinned
@@ -18,7 +18,7 @@ Telegram's own payment list. Finished videos stay in the app for 2 days.
 
 ## AI cover generator — Cloudflare Workers AI
 
-`cover.html` sends up to 3 photos and a headline. The LLM works out the scene, objects and the words to highlight from the headline, **FLUX.2 [klein] 4B** (Cloudflare Workers AI) makes the picture, and `covers.py` sets the exact text in 9:16 or 16:9. If Cloudflare is not available, the text goes on the user's own photo and no token is charged.
+`cover.html` sends up to 3 photos and a headline. The first photo is used as it is: **the person is never redrawn**, only the background around the photo is extended. The LLM picks two objects for the topic, **FLUX.2 [klein] 4B** (Cloudflare Workers AI) makes them on a green background, and `covers.py` cuts them out and adds the headline on 3D plates in 9:16 or 16:9. Extra photos take the places of the objects. If no object can be made, the cover is free.
 
 ### Required Render environment variables
 
