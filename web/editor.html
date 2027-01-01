@@ -1,687 +1,389 @@
-
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="tg">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#080b14">
-<title>GAPCUT AI — Editor</title>
+<meta name="theme-color" content="#131110">
+<title>OSONI МОНТАЖ</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="delivery.js"></script>
+<script src="delivery.js?v=2"></script>
 <script src="styles.js"></script>
-
+<link rel="stylesheet" href="app.css?v=1">
 <style>
-:root {
-  --bg:#fff;
-  --card:#f3f3f6;
-  --line:#e7e7ee;
-  --tx:#14131a;
-  --mu:#85829a;
-  --gradient:linear-gradient(135deg,#ffa31a,#ff3d7f 50%,#8b3dff);
-}
-* {box-sizing:border-box}
-body {
-  margin:0;
-  padding:calc(env(safe-area-inset-top) + 16px) 16px 40px;
-  background:var(--bg);
-  color:var(--tx);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-}
-main {max-width:520px;margin:auto}
-header {
-  display:flex;align-items:center;justify-content:space-between;
-  margin-bottom:25px;
-}
-.logo {font-size:23px;font-weight:900}
-.lang-switch{display:flex;gap:4px;padding:4px;border-radius:14px;background:#30283b}.lang-btn{border:0;border-radius:10px;padding:7px 10px;background:transparent;color:#b9aec9;font-weight:800}.lang-btn.active{background:#f4edff;color:#191321}
-.logo span {
-  background:var(--gradient);
-  -webkit-background-clip:text;
-  color:transparent;
-}
-.back {
-  border:0;background:var(--card);border-radius:12px;
-  padding:11px 16px;color:var(--tx);font-weight:700;
-}
-h1 {font-size:27px;margin:10px 0 5px}
-.sub {color:var(--mu);font-size:14px;margin-bottom:22px}
-.card {
-  background:var(--card);border-radius:20px;
-  padding:17px;margin-bottom:16px;
-}
-.heading {font-size:16px;font-weight:800;margin-bottom:13px}
-.drop {
-  background:#fafafc;border:1.5px dashed #d4d1e6;
-  border-radius:17px;padding:27px 15px;text-align:center;
-}
-.upload-icon {font-size:36px;margin-bottom:10px}
-.drop p {color:var(--mu);font-size:13px}
-.btn {
-  border:0;border-radius:15px;padding:15px;
-  background:var(--gradient);color:white;
-  font-weight:800;font-size:15px;width:100%;
-}
-.btn:disabled {opacity:.45}
-.hidden {display:none}
-#videoPreview {
-  width:100%;max-height:300px;
-  border-radius:14px;margin-top:14px;background:#111;
-}
-.file-name {font-size:13px;color:var(--mu);margin-top:8px;word-break:break-all}
-.chips,.styles {
-  display:flex;flex-wrap:wrap;gap:9px;
-}
-.chip,.sty {
-  border:1px solid var(--line);border-radius:12px;
-  background:white;padding:11px 14px;
-  font-weight:700;color:var(--tx);
-}
-.chip.on,.sty.on {
-  background:#14131a;color:white;border-color:#14131a;
-}
-.sty {flex:1;min-width:105px;text-align:center}
-.sty span {display:block;font-size:12px;margin-top:5px}
-textarea,select {
-  width:100%;padding:13px;border:1px solid var(--line);
-  border-radius:12px;background:white;color:var(--tx);
-  font:inherit;outline:none;
-}
-textarea {min-height:75px;resize:vertical}
-.setting {
-  display:flex;align-items:center;justify-content:space-between;
-  padding:13px 0;border-bottom:1px solid var(--line);
-}
-.setting:last-child {border:0}
-.setting small {display:block;color:var(--mu);margin-top:4px}
-.sw {
-  width:46px;height:26px;border-radius:30px;
-  background:#d9d9e3;position:relative;border:0;
-}
-.sw:after {
-  content:"";position:absolute;width:20px;height:20px;
-  border-radius:50%;background:white;left:3px;top:3px;
-  transition:.2s;
-}
-.sw.on {background:#14131a}
-.sw.on:after {left:23px}
-.progress {
-  height:7px;border-radius:10px;background:#e7e7ee;
-  overflow:hidden;margin:15px 0;
-}
-.progress i {
-  display:block;width:0;height:100%;
-  background:var(--gradient);transition:.3s;
-}
-.status {font-size:13px;color:var(--mu);text-align:center}
-footer {font-size:12px;color:var(--mu);text-align:center;margin-top:22px}
-.brandly-preview{min-height:235px;border-radius:17px;padding:15px;background:radial-gradient(circle at 80% 10%,#174c85 0,#111827 36%,#05070c 100%);color:#fff;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
-.brandly-top,.brandly-bottom{display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;letter-spacing:1.3px;color:#aab7ca}
-.brandly-top span:last-child{color:#4AA8FF}
-.brandly-hook{font-size:25px;line-height:1.15;font-weight:900;max-width:290px;text-align:center;align-self:center;text-shadow:0 4px 20px #000}
-.brandly-hook strong,.brandly-caption b{color:#4AA8FF}
-.brandly-caption{text-align:center;font-size:18px;font-weight:800}
-.brandly-caption span{font-size:14px;color:white;font-weight:600}
-.brandly-bottom i{display:block;width:38px;height:4px;border-radius:8px;background:#4AA8FF}
-.auto-note{font-size:13px;color:var(--mu);line-height:1.5;margin:12px 0 0}
-.auto-row{display:flex;gap:11px;align-items:center;padding:11px 0}
-.auto-row small{display:block;color:var(--mu);font-size:12px;margin-top:4px}
-.auto-check{width:25px;height:25px;flex:none;border-radius:50%;background:#e4f2ff;color:#1676ca;display:grid;place-items:center;font-weight:900}
-
-/* GAPCUT premium editor refresh — no processing/API logic changed */
-:root{--bg:#080b14;--card:#111a2a;--line:rgba(148,163,184,.18);--tx:#f7f9ff;--mu:#9baac1;--gradient:linear-gradient(110deg,#39b7ff,#5968ff 60%,#8b5cf6)}
-html,body{background:radial-gradient(100% 45% at 50% -8%,#1b2c52 0%,#080b14 70%);color:var(--tx)}
-body{padding-left:16px;padding-right:16px}
-.logo span{background:linear-gradient(110deg,#39b7ff,#8b9aff);-webkit-background-clip:text;background-clip:text}
-.back{background:#18243a;color:#eaf2ff;border:1px solid var(--line);border-radius:13px}
-h1{font-size:29px;letter-spacing:-.7px;color:#fff}.sub{color:#a9b7ce;line-height:1.5}
-.card{background:linear-gradient(145deg,#141f32,#101827);border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 30px #0003}
-.heading{color:#f2f6ff;font-size:16px}
-.drop{background:#0d1524;border:1.5px dashed #3b5275;color:#f2f6ff}
-.drop p{color:#9baac1}
-.btn{background:linear-gradient(110deg,#39b7ff,#5968ff 60%,#8b5cf6);box-shadow:0 10px 26px #356dff44;color:#fff}
-.brandly-preview{border:1px solid #344766;box-shadow:inset 0 0 40px #0006}
-.auto-note,.auto-row small,.setting small,footer{color:#9baac1}
-.auto-row{color:#edf4ff}.auto-check{background:#153b5a;color:#65c9ff}
-.setting{border-color:var(--line)}.sw{background:#344258}.sw.on{background:#398cff}
-.sw:after{background:#fff}
-select,textarea{background:#0d1524!important;border:1px solid #34445f!important;color:#f2f6ff!important}
-.progress{background:#263247}.progress i{background:linear-gradient(90deg,#39b7ff,#5968ff,#a855f7)}
-.status{color:#a9b7ce}
-
-
-/* Final contrast and legibility safeguards */
-body,main{color:#f7f9ff}
-.card,.heading,.setting b,.auto-row b,.drop b{color:#f7f9ff}
-.sub,.setting small,.auto-row small,.auto-note,.file-name,.status,footer{color:#b8c5d9}
-select,textarea{color-scheme:dark}
-select option{background:#101827;color:#f7f9ff}
-button,select{font-family:inherit}
-.btn{min-height:48px;font-size:15px}
-
-
-/* Brandly-inspired, step-by-step editor layout */
-:root{--bg:#100d18;--card:#1d1828;--line:#383044;--tx:#f5f0ff;--mu:#b8aec9;--gradient:linear-gradient(110deg,#ff9b45,#ff3b8d 52%,#9b35df)}
-html,body{background:#100d18!important;color:var(--tx)!important}
-body{padding:calc(env(safe-area-inset-top) + 14px) 14px 42px}
-header{margin-bottom:20px}
-.back{background:#30283b;color:#fff;border:0;border-radius:22px}
-h1{font-size:27px;color:#fff;margin:6px 0}
-.sub{color:#b9aec9}
-.card{background:#1d1828!important;border:1px solid #30283c;border-radius:24px;padding:17px 16px;box-shadow:0 10px 24px #0004;margin-bottom:15px}
-.heading{font-size:19px;color:#f7f2ff;margin-bottom:15px}
-.drop{background:#15111e;border:1.5px dashed #655477;color:#fff;border-radius:20px}
-.drop p{color:#b7abc8}
-.btn{background:var(--gradient);border-radius:18px;box-shadow:0 9px 22px #b62d8b44;color:#fff}
-.preview-stage{position:relative;background:#08070c;border-radius:22px;overflow:hidden;min-height:190px;display:grid;place-items:center;margin:10px 0 14px}
-.preview-stage video{width:100%;max-height:310px;object-fit:contain}
-.preview-placeholder{text-align:center;padding:32px 15px;color:#a99bbd}
-.preview-placeholder strong{display:block;font-size:22px;color:#fff;margin-bottom:7px}
-.control-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;border-top:1px solid #383044;padding:12px 0}
-.control-row:first-of-type{border-top:0}
-.control-label{font-size:16px;font-weight:750;color:#f5f0ff}
-.control-sub{font-size:12px;color:#a99db9;margin-top:4px;line-height:1.35}
-.switch{width:54px;height:32px;flex:none;border:0;border-radius:30px;background:#393244;position:relative}
-.switch:after{content:"";position:absolute;width:24px;height:24px;left:4px;top:4px;background:#fff;border-radius:50%;transition:.18s}
-.switch.on{background:#f4edff}.switch.on:after{left:26px;background:#17121f}
-.choice-strip{display:flex;gap:8px;overflow-x:auto;padding:7px 0 12px;scrollbar-width:none}
-.choice-strip::-webkit-scrollbar{display:none}
-.choice{flex:none;border:1px solid #50445f;border-radius:17px;background:#292235;color:#d8cfe5;padding:12px 16px;font-size:14px;font-weight:750;white-space:nowrap}
-.choice.active{background:#f4edff;color:#191321;border-color:#f4edff}
-.color-choice{display:flex;align-items:center;gap:8px}
-.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
-.value-select{border:0!important;background:transparent!important;color:#c9bed8!important;text-align:right;max-width:155px;padding:8px 2px!important;font-weight:700}
-.value-select option{background:#1d1828;color:#fff}
-.info-note{font-size:12px;color:#a99db9;line-height:1.45;margin-top:8px}
-.section-number{color:#ff80bd;margin-right:5px}
-.brandly-preview{min-height:190px;border-radius:18px}
-.brandly-hook{font-size:26px}
-.setting{padding:12px 0;border-color:#383044}
-.setting b{color:#f6f0ff}.setting small{color:#b5a9c6}
-.auto-row{color:#f6f0ff}.auto-row small{color:#b5a9c6}
-.auto-check{background:#263c56;color:#67bdff}
-select,textarea{background:#15111e!important;border:1px solid #4a3e59!important;color:#f7f1ff!important}
-.progress{background:#383044}.status{color:#c3b8d1}
-footer{color:#8e829f}
-@media(min-width:520px){main{max-width:520px}}
-
-
-/* iOS / Telegram WebView: let the real file input receive the tap */
-.file-picker-wrap{position:relative;width:100%;min-height:48px;margin-top:8px}
-.file-picker-wrap .btn{display:block;width:100%;height:48px;pointer-events:none}
-.style-strip{display:flex;align-items:flex-start;gap:14px;overflow-x:auto;padding:12px 6px 10px;scroll-padding:0 6px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.style-strip::-webkit-scrollbar{display:none}
-.style-card{flex:0 0 132px;width:132px;padding:0;border:0;background:none;color:inherit;text-align:left;font:inherit;scroll-snap-align:start;cursor:pointer}
-.style-media{position:relative;display:block;aspect-ratio:9/16;border-radius:18px;overflow:hidden;background:#15131c;outline:3px solid transparent;outline-offset:2px;transition:outline-color .2s}
-.style-media video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;border:0;border-radius:0;margin:0;max-height:none}
-.style-card.active .style-media{outline-color:#ff3d7f}
-.style-tick{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;display:none;place-items:center;background:#ff3d7f;color:#fff;font-style:normal;font-weight:900;font-size:14px}
-.style-card.active .style-tick{display:grid}
-.style-media em{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:9px;background:#b9f227;color:#111;font-size:10px;font-weight:900;font-style:normal}
-.style-card b{display:block;margin-top:10px;font-size:14px}
-.style-card small{display:block;margin-top:3px;font-size:11px;line-height:1.35;opacity:.65}
-.style-toast{position:fixed;z-index:80;left:50%;bottom:28px;transform:translate(-50%,24px);opacity:0;pointer-events:none;background:#111;color:#fff;padding:12px 18px;border-radius:16px;font-size:13px;font-weight:700;white-space:nowrap;transition:.25s}
-.style-toast.show{opacity:1;transform:translate(-50%,0)}
-.file-input-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:5;display:block;cursor:pointer;font-size:0}
+body{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 110px)}
+.pick{position:relative;display:block;border:1.5px dashed #6a5f55;border-radius:16px;background:var(--card);padding:24px 16px;text-align:center}
+.pick b{display:block;font-size:17px;color:var(--ac)}
+.pick small{color:var(--mu);font-size:13px}
+.pick.more{padding:14px 16px;margin-top:10px}.pick.more small{display:none}
+/* The real input lies on top, so iOS and the Telegram WebView open the gallery. */
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.pick:focus-within{outline:2px solid var(--ac);outline-offset:2px}
+.clips{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.clip{display:flex;align-items:center;gap:10px;border-radius:14px;background:var(--card);padding:8px}
+.clip video{flex:none;width:46px;height:64px;object-fit:cover;border-radius:9px;background:#000}
+.clip div{flex:1;min-width:0}
+.clip b{display:block;font-size:15px}
+.clip small{display:block;color:var(--mu);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clip button{flex:none;width:40px;height:44px;border:0;border-radius:10px;background:var(--raise);font-size:17px}
+.clip button:disabled{opacity:.3}
+.sum{margin:10px 0 0;color:var(--mu);font-size:14px}.sum.bad{color:var(--bad)}
+.field{display:block;margin-top:14px}
+.field span{display:block;font-weight:600}
+.field small{display:block;color:var(--mu);font-size:13px}
+.field input,textarea{width:100%;margin-top:8px;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+textarea{resize:vertical}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:12px;background:var(--bg)}
+.seg button{min-height:42px;padding:4px 6px;border:0;border-radius:9px;background:none;color:var(--mu);font-weight:600;font-size:14px;line-height:1.15}
+.seg .on{background:var(--raise);color:var(--tx)}
+.block{padding:14px 0;border-top:1px solid var(--line)}.block:first-child{border-top:0}
+.block>span{display:block;margin-bottom:9px}
+.sw{position:relative;flex:none;width:50px;height:30px;border:0;border-radius:15px;background:var(--line);transition:background .15s}
+.sw::before{content:"";position:absolute;inset:-7px 0}
+.sw::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw.on{background:var(--ac)}.sw.on::after{transform:translateX(20px)}
+details{margin-top:10px;border-radius:16px;background:var(--card);padding:0 16px}
+summary{display:flex;align-items:center;justify-content:space-between;min-height:56px;cursor:pointer;list-style:none;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;color:var(--mu)}details[open] summary::after{content:"–"}
+details>div:last-child{padding-bottom:16px}
+.dots{display:flex;flex-wrap:wrap;gap:8px}
+.dots button{width:42px;height:42px;border:3px solid var(--card);border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+.dots .on{box-shadow:0 0 0 3px var(--tx)}
+.bar{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);background:var(--bg);border-top:1px solid var(--line)}
+.bar>div{max-width:520px;margin:0 auto}
+.status{margin:0;font-size:15px}.status.bad{color:var(--bad)}
+.track{height:8px;border-radius:4px;background:var(--raise);overflow:hidden;margin:10px 0}
+.track i{display:block;height:100%;width:0;background:var(--ac);transition:width .4s}
+#result{border-radius:16px;background:var(--card);padding:18px 16px}
+#result h2{margin-bottom:6px}#result .pair{margin-top:14px}
 </style>
-
-  <link rel="stylesheet" href="cinematic.css?v=1">
 </head>
-
 <body>
 <main>
+  <header>
+    <button class="back" type="button" id="back" aria-label="←">←</button>
+    <div class="brand">OSONI <b>МОНТАЖ</b></div>
+    <div class="langs"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="tg">TJ</button></div>
+  </header>
 
-<header>
-  <button class="back" onclick="history.back()">←</button>
-  <div class="logo">GAPCUT<span>.</span></div>
-  <div class="lang-switch"><button type="button" class="lang-btn active" data-lang="ru">RU</button><button type="button" class="lang-btn" data-lang="tg">TJ</button></div>
-</header>
-
-<h1>Новый монтаж</h1>
-<div class="sub">Загрузите видео — GAPCUT AI подготовит его к публикации</div>
-
-<section class="card">
-  <div class="heading"><span class="section-number">01</span> Видео</div>
-  <div class="preview-stage" id="previewStage">
-    <div class="preview-placeholder" id="previewPlaceholder"><strong>🎬 GAPCUT AI</strong>Видео интихоб кунед, то пешнамоиш пайдо шавад</div>
-    <video id="videoPreview" controls class="hidden"></video>
-  </div>
-  <div class="drop" id="drop">
-    <b>Видеоро интихоб кунед</b>
-    <p>MP4, MOV, AVI, MKV, WEBM · то 100 MB</p>
-    <div class="file-picker-wrap">
-      <button class="btn" id="choose" type="button">＋ Интихоби видео</button>
-      <input type="file" id="file" class="file-input-overlay" accept="video/*,.avi,.flv,.wmv,.3gp,.3g2,.mpeg,.mpg,.ts,.mts,.m2ts,.vob,.ogv,.mxf,.asf,.f4v">
+  <section id="result" class="hidden">
+    <h2 data-t="ready"></h2>
+    <p class="note" id="resultNote"></p>
+    <p class="status" id="sendStatus" role="status"></p>
+    <div class="pair"><button class="btn" type="button" id="chatBtn" data-t="toChat"></button><button class="btn soft" type="button" id="downloadBtn" data-t="save"></button></div>
+    <div id="textEditor" class="hidden" style="margin-top:22px">
+      <h2 data-t="fixT"></h2><p class="note" data-t="fixS"></p>
+      <div id="textLines"></div>
+      <button class="btn soft" type="button" id="retextBtn" style="margin-top:12px" data-t="fixB"></button>
     </div>
-  </div>
-  <div class="file-name" id="fileName"></div>
-</section>
+  </section>
 
-<section class="card">
-  <div class="heading"><span>🎨</span> Услуби монтаж</div>
-  <div class="control-sub">Лағжонед ва услуби дилхоҳро пахш кунед</div>
-  <div class="style-strip" id="styleStrip"></div>
-  <div id="contactRow" style="margin:10px 0"><div class="control-label">Тамос дар охири видео</div><div class="control-sub">WhatsApp, Telegram ё Instagram — дар панели охирин нишон дода мешавад</div><input id="contact" type="text" maxlength="28" placeholder="+992 ... ё @username" style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit"></div>
-</section>
+  <section>
+    <h2 data-t="video"></h2>
+    <p class="note" data-t="videoS"></p>
+    <ol class="clips" id="clips"></ol>
+    <label class="pick" id="pick"><b id="pickT"></b><small data-t="limits"></small>
+      <input type="file" id="file" multiple accept="video/*,.avi,.flv,.wmv,.3gp,.3g2,.mpeg,.mpg,.ts,.mts,.m2ts,.vob,.ogv,.mxf,.asf,.f4v">
+    </label>
+    <p class="sum" id="sum"></p>
+  </section>
 
-<section class="card">
-  <div class="heading"><span class="section-number">02</span> Субтитрҳо</div>
-  <div class="control-row"><div><div class="control-label">Субтитрҳои автоматӣ</div><div class="control-sub">Тоҷикӣ ва русӣ аз рӯйи овоз</div></div><button class="switch on" data-setting="captions" aria-label="Субтитрҳо"></button></div>
-  <div class="control-row">
-    <div><div class="control-label">Забони гуфтор</div><div class="control-sub">Барои видеои тоҷикӣ ҳаминро интихоб кунед</div></div>
-    <select class="value-select" id="transcriptLanguage">
-      <option value="tg" selected>Тоҷикӣ</option>
-      <option value="ru">Русӣ</option>
-      <option value="tg_ru">Тоҷикӣ + Русӣ (омехта)</option>
-    </select>
-  </div>
-  <div class="control-sub" style="margin-top:12px">Шрифт</div>
-  <div class="choice-strip" id="fontChoices">
-    <button class="choice" data-font="Montserrat">Montserrat</button><button class="choice" data-font="Inter">Inter</button><button class="choice active" data-font="Montserrat">Montserrat</button><button class="choice" data-font="Oswald">Oswald</button><button class="choice" data-font="Roboto">Roboto</button>
-  </div>
-  <div class="control-sub">Ранги калимаҳои муҳим</div>
-  <div class="choice-strip" id="colorChoices">
-    <button class="choice color-choice active" data-color="FF2A1F"><i class="dot" style="background:#ff2a1f"></i> Сурх</button>
-    <button class="choice color-choice" data-color="FFC94A"><i class="dot" style="background:#ffc94a"></i> Янтарь</button>
-    <button class="choice color-choice" data-color="FFD60A"><i class="dot" style="background:#ffd60a"></i> Зард</button>
-    <button class="choice color-choice" data-color="E01818"><i class="dot" style="background:#e01818"></i> Сурхи тира</button>
-    <button class="choice color-choice" data-color="1FD6D0"><i class="dot" style="background:#1fd6d0"></i> Фирӯзаӣ</button>
-    <button class="choice color-choice" data-color="4AA8FF"><i class="dot" style="background:#4aa8ff"></i> Лазурь</button>
-    <button class="choice color-choice" data-color="A8E632"><i class="dot" style="background:#a8e632"></i> Лайм</button>
-    <button class="choice color-choice" data-color="FF5E9C"><i class="dot" style="background:#ff5e9c"></i> Розовый</button>
-    <button class="choice color-choice" data-color="FFFFFF"><i class="dot" style="background:#fff"></i> Белый</button>
-  </div>
-  <div class="control-row"><div class="control-label">Андозаи матн</div><select class="value-select" id="captionSize"><option value="s">Хурд</option><option value="m">Миёна</option><option value="l" selected>Калон</option></select></div>
-  <div class="control-row"><div class="control-label">Ҷойгиршавӣ</div><select class="value-select" id="captionPosition"><option value="auto">Автоматӣ</option><option value="center">Марказ</option><option value="top">Боло</option></select></div>
-  <div class="control-row"><div><div class="control-label">Эмодзиҳо</div><div class="control-sub">Дар матн эмодзиҳои мувофиқ илова шаванд</div></div><button class="switch" data-setting="emojis"></button></div>
-  <div class="control-row"><div><div class="control-label">Плашкаҳо ва карточкаҳо</div><div class="control-sub">Барои таъкид кардани фикрҳои муҳим</div></div><button class="switch on" data-setting="cards"></button></div>
-  <div class="control-row"><div><div class="control-label">Сохтани хук (Hook)</div><div class="control-sub">Ҷумлаи ҷолиб дар оғози видео</div></div><button class="switch" data-setting="hook"></button></div>
-</section>
+  <section>
+    <h2 data-t="style"></h2>
+    <p class="note" data-t="styleS"></p>
+    <div class="strip" id="styleStrip"></div>
+    <label class="field" id="contactRow"><span data-t="contact"></span><small data-t="contactS"></small><input id="contact" type="text" maxlength="28" placeholder="+992 … / @username"></label>
+  </section>
 
-<section class="card">
-  <div class="heading"><span class="section-number">03</span> Параметрҳои монтаж</div>
-  <div class="control-row"><div><div class="control-label">Эффектҳои садоӣ</div><div class="control-sub">Pop, Whoosh, Ding</div></div><button class="switch on" data-setting="textSounds"></button></div>
-  <div class="control-row"><div><div class="control-label">Медиа-карточкаҳо / B-roll</div><div class="control-sub">Кадрҳо аз рӯйи маънои сухан</div></div><button class="switch on" data-setting="images"></button></div>
-  <div class="control-row"><div><div class="control-label">Ҳаракати камера</div><div class="control-sub">Zoom ва ҳаракати сабук</div></div><button class="switch on" data-setting="camera"></button></div>
-  <div class="control-row"><div><div class="control-label">Наезд камера дар оғоз</div><div class="control-sub">Zoom-in барои ҷалби диққат</div></div><button class="switch on" data-setting="introZoom"></button></div>
-  <div class="control-row"><div class="control-label">Буридани видео</div><select class="value-select" id="cutMode"><option value="light">Сабук</option><option value="normal">Мӯътадил</option><option value="tight">Динамикӣ</option><option value="off">Бе буридан</option></select></div>
-  <div class="control-row"><div class="control-label">Суръати коркард</div><select class="value-select" id="quality"><option value="fast">Оддӣ</option><option value="best" selected>Сифати баланд</option></select></div>
-</section>
-
-<section class="card">
-  <div class="heading"><span class="section-number">04</span> Формати видео</div>
-  <select id="format"><option value="9:16">9:16 — Reels / TikTok / Shorts</option><option value="16:9">16:9 — YouTube</option><option value="1:1">1:1 — Instagram</option></select>
-</section>
-
-<section class="card">
-  <div class="heading">5. Обработка видео</div>
-  <button class="btn" id="start">✦ Начать ИИ-монтаж</button>
-  <div class="progress"><i id="bar"></i></div>
-  <div class="status" id="status">Видео готово к настройке</div>
-  <button class="btn hidden" id="chatBtn" style="margin-top:14px">📩 Ба чат фиристодан</button>
-  <button class="btn hidden" id="downloadBtn" style="margin-top:14px">⬇️ Скачать видео</button>
-  <div id="textEditor" class="hidden" style="margin-top:18px">
-    <div class="control-label">✏️ Матнро ислоҳ кунед</div>
-    <div class="control-sub">Агар калимае нодуруст бошад, онро дуруст нависед ва видеоро аз нав созед.</div>
-    <div id="textLines"></div>
-    <button class="btn" id="retextBtn" style="margin-top:12px">🔁 Бо матни нав аз нав созед</button>
-  </div>
-</section>
-
-<div class="style-toast" id="styleToast" role="status"></div>
-<footer>GAPCUT AI · Intelligent Video Editing</footer>
-
+  <section>
+    <h2 data-t="setup" style="margin-bottom:12px"></h2>
+    <div class="list">
+      <div class="block"><span data-t="lang"></span><div class="seg" data-pick="language"><button type="button" data-v="tg" data-t="langTg"></button><button type="button" data-v="ru" data-t="langRu"></button><button type="button" data-v="tg_ru" data-t="langMix"></button></div></div>
+      <div class="block"><span data-t="format"></span><div class="seg" data-pick="format"><button type="button" data-v="9:16">9:16<br>Reels</button><button type="button" data-v="1:1">1:1<br>Instagram</button><button type="button" data-v="16:9">16:9<br>YouTube</button></div></div>
+      <div class="line"><span><span data-t="clean"></span><small data-t="cleanS"></small></span><button class="sw" type="button" data-switch="clean"></button></div>
+      <div class="line"><span><span data-t="images"></span><small data-t="imagesS"></small></span><button class="sw" type="button" data-switch="images"></button></div>
+      <div class="line"><span data-t="captions"></span><button class="sw" type="button" data-switch="captions"></button></div>
+    </div>
+    <details>
+      <summary data-t="other"></summary>
+      <div>
+        <label class="field" style="margin-top:0"><span data-t="names"></span><small data-t="namesS"></small><input id="names" type="text" maxlength="300" data-ph="namesP"></label>
+        <div class="block" style="border:0"><span data-t="color"></span><div class="dots" id="colors"></div></div>
+        <div class="block"><span data-t="size"></span><div class="seg" data-pick="size"><button type="button" data-v="s" data-t="sizeS"></button><button type="button" data-v="m" data-t="sizeM"></button><button type="button" data-v="l" data-t="sizeL"></button></div></div>
+        <div class="block"><span data-t="cut"></span><div class="seg" data-pick="cut"><button type="button" data-v="off" data-t="cutOff"></button><button type="button" data-v="light" data-t="cutLight"></button><button type="button" data-v="tight" data-t="cutTight"></button></div></div>
+        <div class="line"><span data-t="sounds"></span><button class="sw" type="button" data-switch="sounds"></button></div>
+      </div>
+    </details>
+  </section>
 </main>
 
+<div class="bar"><div>
+  <div id="progress" class="hidden"><p class="status" id="status" role="status"></p><div class="track"><i id="track"></i></div></div>
+  <button class="btn" type="button" id="start" data-t="start"></button>
+</div></div>
+
 <script>
-const tg=window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();}
-const API="https://gapcut-ai.onrender.com";
+const tg=window.Telegram&&Telegram.WebApp;
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#131110");tg.setBackgroundColor("#131110")}catch(e){}}
+const API="https://gapcut-ai.onrender.com",$=id=>document.getElementById(id);
+const MAX_CLIPS=10,ONE_MB=100,ALL_MB=200,ONE_SEC=60,ALL_SEC=180;
+const T={
+ru:{video:"1. Видео",videoS:"Выберите один или сразу несколько кадров. ИИ соберёт из них один ролик.",pick:"Выбрать видео",pickMore:"Добавить ещё",limits:"Одно — до 60 секунд. Несколько — до 3 минут вместе.",
+ clip:"Кадр",up:"Выше",down:"Ниже",del:"Убрать",sec:"сек",total:"Всего",tooMany:"Можно выбрать не больше 10 видео.",tooBig:"Видео слишком большие: одно — до 100 МБ, несколько вместе — до 200 МБ.",tooLong:"Слишком длинно: одно видео — до 60 секунд, несколько вместе — до 3 минут.",
+ style:"2. Стиль",styleS:"Листайте и нажмите на нужный",contact:"Контакт в конце видео",contactS:"Телефон, Telegram или Instagram",
+ setup:"3. Настройки",lang:"Язык речи",langTg:"Таджикский",langRu:"Русский",langMix:"Смешанный",format:"Формат",
+ clean:"Убрать лишнее",cleanS:"ИИ вырежет повторы и неудачные дубли",images:"Картинки по смыслу",imagesS:"ИИ сам найдёт и вставит",captions:"Субтитры",
+ other:"Другие настройки",names:"Имена и бренды",namesS:"Через запятую — ИИ напишет их правильно",namesP:"Фирдавс, Somon Air",color:"Цвет акцента",size:"Размер текста",sizeS:"Мелкий",sizeM:"Средний",sizeL:"Крупный",cut:"Вырезать паузы",cutOff:"Нет",cutLight:"Длинные",cutTight:"Почти все",sounds:"Звуковые эффекты",
+ start:"Начать монтаж",noVideo:"Сначала выберите видео.",outside:"Откройте приложение через Telegram-бота.",upload:"Загружаем видео…",hearing:"Распознаём речь…",building:"Собираем ролик…",rendering:"Монтируем…",canClose:"Приложение можно закрыть: ролик придёт в чат.",
+ ready:"Ролик готов",made:(a)=>`Кадров: ${a.clips}. Было ${a.before} сек, стало ${a.after} сек.`,short:" Ролик ограничен 60 секундами, поэтому часть текста не вошла.",toChat:"В чат",save:"Скачать",sending:"Отправляем в чат…",sent:"Видео отправлено в чат с ботом.",notSent:"Видео готово, но в чат не отправилось: ",
+ fixT:"Исправить текст",fixS:"Если слово написано неверно, исправьте его. Имена и названия запомним для следующих видео.",fixB:"Смонтировать с новым текстом",emptyText:"Текст пустой.",err:"Ошибка",long:"Видео ещё обрабатывается. Готовый ролик придёт в чат.",server:"Сервер не ответил. Проверьте интернет и попробуйте ещё раз."},
+tg:{video:"1. Видео",videoS:"Як ё якбора якчанд кадрро интихоб кунед. ИИ аз онҳо як ролик месозад.",pick:"Интихоби видео",pickMore:"Боз илова кардан",limits:"Як видео — то 60 сония. Якчанд видео — ҳамагӣ то 3 дақиқа.",
+ clip:"Кадри",up:"Боло",down:"Поён",del:"Нест кардан",sec:"сония",total:"Ҳамагӣ",tooMany:"На бештар аз 10 видео интихоб кунед.",tooBig:"Видеоҳо калонанд: якто — то 100 МБ, якчанд видео ҳамагӣ — то 200 МБ.",tooLong:"Хеле дароз: як видео — то 60 сония, якчанд видео ҳамагӣ — то 3 дақиқа.",
+ style:"2. Услуб",styleS:"Варақ занед ва услуби дилхоҳро пахш кунед",contact:"Тамос дар охири видео",contactS:"Телефон, Telegram ё Instagram",
+ setup:"3. Танзимот",lang:"Забони гуфтор",langTg:"Тоҷикӣ",langRu:"Русӣ",langMix:"Омехта",format:"Формат",
+ clean:"Қисмҳои нодаркорро буридан",cleanS:"ИИ такрорҳо ва дублҳои нобобро мебурад",images:"Суратҳо аз рӯйи маъно",imagesS:"ИИ худаш меёбад ва мегузорад",captions:"Субтитрҳо",
+ other:"Танзимоти дигар",names:"Номҳо ва брендҳо",namesS:"Бо вергул — ИИ онҳоро дуруст менависад",namesP:"Фирдавс, Somon Air",color:"Ранги асосӣ",size:"Андозаи матн",sizeS:"Хурд",sizeM:"Миёна",sizeL:"Калон",cut:"Буридани таваққуфҳо",cutOff:"Не",cutLight:"Дарозҳо",cutTight:"Қариб ҳама",sounds:"Эффектҳои садоӣ",
+ start:"Оғози монтаж",noVideo:"Аввал видео интихоб кунед.",outside:"Барномаро аз боти Telegram кушоед.",upload:"Видео бор мешавад…",hearing:"Сухан шинохта мешавад…",building:"Ролик ҷамъ карда мешавад…",rendering:"Монтаж мешавад…",canClose:"Барномаро пӯшидан мумкин аст: видео ба чат меояд.",
+ ready:"Видео тайёр аст",made:(a)=>`Кадрҳо: ${a.clips}. ${a.before} сония буд, ${a.after} сония шуд.`,short:" Ролик то 60 сония маҳдуд аст, барои ҳамин як қисми матн надаромад.",toChat:"Ба чат",save:"Боргирӣ",sending:"Ба чат фиристода мешавад…",sent:"Видео ба чати шумо бо бот фиристода шуд.",notSent:"Видео тайёр аст, вале ба чат нарафт: ",
+ fixT:"Ислоҳи матн",fixS:"Агар калимае нодуруст бошад, онро ислоҳ кунед. Номҳоро барои видеоҳои оянда дар ёд мегирем.",fixB:"Бо матни нав аз нав сохтан",emptyText:"Матн холӣ аст.",err:"Хато",long:"Видео ҳоло коркард мешавад. Ролики тайёр ба чат меояд.",server:"Сервер ҷавоб надод. Интернетро санҷед ва боз кӯшиш кунед."}
+};
+const store={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let L=store.get("gc_ui","tg")==="ru"?"ru":"tg";
+const t=k=>T[L][k];
+let clips=[],busy=false,completedJobId=null,transcriptLines=[],lastResult=null;
+const settings={language:"tg",format:"9:16",clean:true,images:true,captions:true,size:"l",cut:"light",sounds:true,accent:"FF2A1F",template:"neon",style:"neon"};
 
-const UI_TEXT={
-  "Новый монтаж":"Монтажи нав",
-  "Загрузите видео — GAPCUT AI подготовит его к публикации":"Видео бор кунед — GAPCUT AI онро барои нашр омода мекунад",
-  "Видео":"Видео",
-  "Видео интихоб кунед, то пешнамоиш пайдо шавад":"Барои дидани пешнамоиш видео интихоб кунед",
-  "Видеоро интихоб кунед":"Интихоби видео",
-  "то 100 MB":"то 100 MB",
-  "＋ Интихоби видео":"＋ Интихоби видео",
-  "Субтитрҳо":"Субтитрҳо",
-  "Зард":"Зард","Сурхи тира":"Сурхи тира","Фирӯзаӣ":"Фирӯзаӣ",
-  "Услуби монтаж":"Услуби монтаж",
-  "Лағжонед ва услуби дилхоҳро пахш кунед":"Лағжонед ва услуби дилхоҳро пахш кунед",
-  "Субтитрҳои автоматӣ":"Субтитрҳои худкор",
-  "Тоҷикӣ ва русӣ аз рӯйи овоз":"Тоҷикӣ ва русӣ аз рӯйи овоз",
-  "Шрифт":"Шрифт",
-  "Ранги калимаҳои муҳим":"Ранги калимаҳои муҳим",
-  "Янтарь":"Қаҳрабо",
-  "Лазурь":"Осмонӣ",
-  "Лайм":"Лайм",
-  "Розовый":"Гулобӣ",
-  "Белый":"Сафед",
-  "Ороиши субтитр":"Услуби субтитр",
-  "Динамикӣ":"Динамикӣ",
-  "Классикӣ":"Классикӣ",
-  "Андозаи матн":"Андозаи матн",
-  "Хурд":"Хурд",
-  "Миёна":"Миёна",
-  "Калон":"Калон",
-  "Ҷойгиршавӣ":"Ҷойгиршавӣ",
-  "Автоматӣ":"Худкор",
-  "Марказ":"Марказ",
-  "Боло":"Боло",
-  "Эмодзиҳо":"Эмодзиҳо",
-  "Дар матн эмодзиҳои мувофиқ илова шаванд":"Ба матн эмодзиҳои мувофиқ илова шаванд",
-  "Плашкаҳо ва карточкаҳо":"Плашкаҳо ва кортҳо",
-  "Барои таъкид кардани фикрҳои муҳим":"Барои таъкид кардани фикрҳои муҳим",
-  "Сохтани хук (Hook)":"Сохтани Hook",
-  "Ҷумлаи ҷолиб дар оғози видео":"Ҷумлаи ҷолиб дар оғози видео",
-  "Параметрҳои монтаж":"Танзимоти монтаж",
-  "Эффектҳои садоӣ":"Эффектҳои садоӣ",
-  "Медиа-карточкаҳо / B-roll":"Кортҳои медиавӣ / B-roll",
-  "Кадрҳо аз рӯйи маънои сухан":"Кадрҳо мувофиқи маънои сухан",
-  "Ҳаракати камера":"Ҳаракати камера",
-  "Zoom ва ҳаракати сабук":"Zoom ва ҳаракати нарм",
-  "Наезд камера дар оғоз":"Наздикшавии камера дар оғоз",
-  "Zoom-in барои ҷалби диққат":"Zoom-in барои ҷалби диққат",
-  "Буридани видео":"Буридани видео",
-  "Сабук":"Сабук",
-  "Мӯътадил":"Мӯътадил",
-  "Бе буридан":"Бе буридан",
-  "Суръати коркард":"Суръати коркард",
-  "Оддӣ":"Оддӣ",
-  "Сифати баланд":"Сифати баланд",
-  "Формати видео":"Формати видео",
-  "5. Обработка видео":"5. Коркарди видео",
-  "✦ Начать ИИ-монтаж":"✦ Оғози монтажи AI",
-  "Видео готово к настройке":"Видео барои танзим омода аст",
-  "⬇️ Скачать видео":"⬇️ Боргирии видео"
-};
-const UI_RU={
-  "Монтажи нав":"Новый монтаж","Видео бор кунед — GAPCUT AI онро барои нашр омода мекунад":"Загрузите видео — GAPCUT AI подготовит его к публикации",
-  "Видео":"Видео","Барои дидани пешнамоиш видео интихоб кунед":"Выберите видео для предпросмотра","Интихоби видео":"Выбрать видео","то 100 MB":"до 100 MB",
-  "＋ Интихоби видео":"＋ Выбрать видео","Субтитрҳо":"Субтитры","Зард":"Жёлтый","Сурхи тира":"Тёмно-красный","Фирӯзаӣ":"Бирюзовый","Услуби монтаж":"Шаблоны монтажа","Лағжонед ва услуби дилхоҳро пахш кунед":"Листайте и нажмите на нужный стиль","Субтитрҳои худкор":"Автоматические субтитры",
-  "Забони гуфтор":"Язык речи",
-  "Барои видеои тоҷикӣ ҳаминро интихоб кунед":"Для видео на таджикском выберите этот вариант",
-  "Тоҷикӣ":"Таджикский",
-  "Русӣ":"Русский",
-  "Тоҷикӣ + Русӣ (омехта)":"Таджикский + русский (смешанный)","Тоҷикӣ ва русӣ аз рӯйи овоз":"Таджикский и русский по речи",
-  "Шрифт":"Шрифт","Ранги калимаҳои муҳим":"Цвет ключевых слов","Қаҳрабо":"Янтарный","Осмонӣ":"Лазурный","Лайм":"Лайм","Гулобӣ":"Розовый","Сафед":"Белый",
-  "Услуби субтитр":"Стиль субтитров","Динамикӣ":"Динамичный","Классикӣ":"Классический","Андозаи матн":"Размер текста","Хурд":"Маленький","Миёна":"Средний","Калон":"Большой",
-  "Ҷойгиршавӣ":"Расположение","Худкор":"Авто","Марказ":"По центру","Боло":"Сверху","Эмодзиҳо":"Эмодзи","Ба матн эмодзиҳои мувофиқ илова шаванд":"Добавлять подходящие эмодзи в текст",
-  "Плашкаҳо ва кортҳо":"Плашки и карточки","Барои таъкид кардани фикрҳои муҳим":"Для выделения важных мыслей","Сохтани Hook":"Создать хук (Hook)","Ҷумлаи ҷолиб дар оғози видео":"Цепляющая фраза в начале видео",
-  "Танзимоти монтаж":"Параметры монтажа","Эффектҳои садоӣ":"Звуковые эффекты","Кортҳои медиавӣ / B-roll":"Медиа-карточки / B-roll","Кадрҳо мувофиқи маънои сухан":"Кадры по смыслу речи",
-  "Ҳаракати камера":"Движение камеры","Zoom ва ҳаракати нарм":"Zoom и плавное движение","Наздикшавии камера дар оғоз":"Наезд камеры в начале","Zoom-in барои ҷалби диққат":"Zoom-in для привлечения внимания",
-  "Буридани видео":"Нарезка видео","Сабук":"Лёгкая","Мӯътадил":"Обычная","Динамикӣ":"Динамичная","Бе буридан":"Без нарезки",
-  "Суръати коркард":"Скорость обработки","Оддӣ":"Обычная","Сифати баланд":"Высокое качество","Формати видео":"Формат видео","5. Коркарди видео":"5. Обработка видео",
-  "✦ Оғози монтажи AI":"✦ Начать ИИ-монтаж","Видео барои танзим омода аст":"Видео готово к настройке","⬇️ Боргирии видео":"⬇️ Скачать видео"
-};
-let UI_LANG="tg";
 function applyLanguage(lang){
-  UI_LANG=lang==="tg"?"tg":"ru";
-  document.documentElement.lang=UI_LANG;
-  document.querySelectorAll(".lang-btn").forEach(b=>b.classList.toggle("active",b.dataset.lang===UI_LANG));
-  const reverse=Object.fromEntries(Object.entries(UI_TEXT).map(([ru,tg])=>[tg,ru]));
-  const map=UI_LANG==="tg"?UI_TEXT:{...reverse,...UI_RU};
-  const walker=document.createTreeWalker(document.querySelector("main"),NodeFilter.SHOW_TEXT);
-  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-  nodes.forEach(n=>{const key=n.nodeValue.trim();if(map[key])n.nodeValue=n.nodeValue.replace(key,map[key]);});
-  document.querySelectorAll("select option").forEach(o=>{const key=o.textContent.trim();if(map[key])o.textContent=map[key];});
-  try{localStorage.setItem("gapcut_editor_lang_v2",UI_LANG)}catch(e){}
+  L=lang;store.set("gc_ui",L);document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll("[data-ph]").forEach(e=>e.placeholder=t(e.dataset.ph));
+  document.querySelectorAll("[data-lang]").forEach(b=>{b.classList.toggle("on",b.dataset.lang===L);b.setAttribute("aria-pressed",b.dataset.lang===L)});
+  document.querySelectorAll("[data-switch]").forEach(b=>b.setAttribute("aria-label",t(b.dataset.switch)));
+  if(!busy)$("progress").classList.add("hidden");
+  renderClips();renderStyles();showResultNote();
 }
-document.querySelectorAll(".lang-btn").forEach(b=>b.addEventListener("click",()=>applyLanguage(b.dataset.lang)));
-let savedLang="tg";try{savedLang=localStorage.getItem("gapcut_editor_lang_v2")||"tg"}catch(e){}
-applyLanguage(savedLang);
 
-const $=id=>document.getElementById(id);
-let selectedFile=null;
-let completedJobId=null;
-let transcriptLines=[];
-let settings={
-  style:"neon", language:"tg", pauses:true, fillers:true,
-  captions:true, images:true, format:"9:16", textSounds:true, font:"Montserrat", emojis:false, cards:true, hook:false, camera:true, introZoom:true, accent:"FF2A1F",
-  cutMode:"light", captionSize:"l", captionPosition:"auto", captionAccent:"#FF2A1F"
-};
-$("transcriptLanguage").onchange=e=>settings.language=e.target.value;
-let busy=false;
-
-function setStatus(message,progress){
-  $("status").textContent=message;
-  if(progress!==undefined) $("bar").style.width=Math.max(0,Math.min(100,progress))+"%";
+/* ---- videos ---- */
+const seconds=n=>Math.round(n)+" "+t("sec");
+function problem(){
+  const mb=clips.reduce((n,c)=>n+c.file.size,0)/1048576,sec=clips.reduce((n,c)=>n+(c.duration||0),0),many=clips.length>1;
+  if(clips.length>MAX_CLIPS)return t("tooMany");
+  if(mb>(many?ALL_MB:ONE_MB))return t("tooBig");
+  if(sec>(many?ALL_SEC:ONE_SEC)+.5)return t("tooLong");
+  return "";
 }
-function getInitData(){
-  return tg && typeof tg.initData==="string" ? tg.initData : "";
-}
-function getError(data,fallback){
-  if(data && data.detail) return typeof data.detail==="string" ? data.detail : JSON.stringify(data.detail);
-  return fallback;
-}
-async function apiFetch(path,options={}){
-  const response=await fetch(API+path,options);
-  if(!response.ok){
-    let data={};
-    try{data=await response.json()}catch(e){}
-    throw new Error(getError(data,"Ошибка сервера ("+response.status+")"));
-  }
-  return response;
-}
-async function waitForJob(jobId,onUpdate){
-  const started=Date.now();
-  // Polling is only for displaying progress. The server-side job keeps running
-  // if Telegram or this Mini App is closed after the upload is accepted.
-  while(Date.now()-started<30*60*1000){
-    const response=await apiFetch("/api/jobs/"+encodeURIComponent(jobId),{
-      headers:{"X-Init-Data":getInitData()}
-    });
-    const job=await response.json();
-    onUpdate(job);
-    if(job.status==="error") throw new Error(job.error||"Не удалось обработать видео.");
-    if(job.status==="done") return job;
-    await new Promise(resolve=>setTimeout(resolve,3000));
-  }
-  throw new Error("Видео ҳоло коркард шуда истодааст. Аз Telegram ба «Мои ролики» дароед — сервер монтажро идома медиҳад.");
+function renderClips(){
+  const list=$("clips");
+  // Keep the video elements: re-creating them would decode every preview again.
+  clips.forEach((clip,i)=>{
+    if(!clip.row){
+      const row=clip.row=document.createElement("li");row.className="clip";
+      const video=document.createElement("video");video.muted=video.playsInline=true;video.preload="metadata";
+      video.onloadedmetadata=()=>{clip.duration=isFinite(video.duration)?video.duration:0;renderClips()};
+      video.src=clip.url+"#t=0.1";
+      const text=document.createElement("div");text.append(document.createElement("b"),document.createElement("small"));
+      const button=(sign,action)=>{const b=document.createElement("button");b.type="button";b.textContent=sign;b.onclick=action;return b};
+      const move=step=>()=>{const a=clips.indexOf(clip),b=a+step;if(busy||!clips[b])return;[clips[a],clips[b]]=[clips[b],clips[a]];renderClips()};
+      row.append(video,text,button("↑",move(-1)),button("↓",move(1)),button("✕",()=>{if(busy)return;URL.revokeObjectURL(clip.url);clips=clips.filter(c=>c!==clip);renderClips()}));
+    }
+    const [up,down,del]=clip.row.querySelectorAll("button");
+    clip.row.querySelector("b").textContent=t("clip")+" "+(i+1)+(clip.duration?" · "+seconds(clip.duration):"");
+    clip.row.querySelector("small").textContent=clip.file.name;
+    up.disabled=i===0;down.disabled=i===clips.length-1;
+    up.classList.toggle("hidden",clips.length<2);down.classList.toggle("hidden",clips.length<2);
+    [[up,"up"],[down,"down"],[del,"del"]].forEach(([b,k])=>b.setAttribute("aria-label",t(k)+" "+(i+1)));
+  });
+  const rows=clips.map(c=>c.row);
+  if(rows.length!==list.children.length||rows.some((r,i)=>list.children[i]!==r))list.replaceChildren(...rows);
+  $("pick").classList.toggle("more",clips.length>0);
+  $("pickT").textContent=t(clips.length?"pickMore":"pick");
+  const bad=problem();
+  $("sum").textContent=bad||(clips.length>1?t("total")+": "+seconds(clips.reduce((n,c)=>n+(c.duration||0),0)):"");
+  $("sum").classList.toggle("bad",!!bad);
 }
 $("file").onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  // MIME types vary by device/container; the server validates the actual video stream.
-  if(f.size>100*1024*1024){alert("Максимальный размер видео — 100 MB");return;}
-  selectedFile=f;
-  $("videoPreview").src=URL.createObjectURL(f);
-  $("videoPreview").classList.remove("hidden");
-  $("previewPlaceholder").classList.add("hidden");
-  $("fileName").textContent=f.name;
-  setStatus("Видео выбрано. Можно начинать монтаж.",0);
+  for(const file of e.target.files)clips.push({file,url:URL.createObjectURL(file),duration:0});
+  e.target.value="";$("progress").classList.add("hidden");renderClips();
 };
 
-document.querySelectorAll(".switch").forEach(b=>b.onclick=()=>{
-  b.classList.toggle("on");
-  settings[b.dataset.setting]=b.classList.contains("on");
-});
-$("format").onchange=e=>settings.format=e.target.value;
+/* ---- styles and settings ---- */
+// Only the previews on screen play, so the phone does not decode all of them at once.
+const seen="IntersectionObserver" in window?new IntersectionObserver(list=>list.forEach(x=>{
+  if(x.isIntersecting)x.target.play().catch(()=>{});else x.target.pause();
+}),{threshold:.5}):null;
 function renderStyles(){
-  const strip=$("styleStrip"),left=strip.scrollLeft;
-  strip.textContent="";
+  const strip=$("styleStrip"),left=strip.scrollLeft;strip.textContent="";
   GAPCUT_STYLES.forEach(item=>{
-    const card=document.createElement("button");
-    card.type="button";card.className="style-card";card.dataset.style=item.id;
+    const card=document.createElement("button");card.type="button";card.className="style-card";card.dataset.style=item.id;
     const media=document.createElement("span");media.className="style-media";
-    const video=document.createElement("video");
-    video.muted=video.loop=video.playsInline=true;video.preload="none";
+    const video=document.createElement("video");video.muted=video.loop=video.playsInline=true;video.preload="none";
     video.setAttribute("muted","");video.setAttribute("playsinline","");
     video.poster="assets/styles/"+item.id+".webp";video.src="assets/styles/"+item.id+".mp4";
     const tick=document.createElement("i");tick.className="style-tick";tick.textContent="✓";
-    media.append(video,tick);
-    if(item.isNew){const badge=document.createElement("em");badge.textContent=UI_LANG==="tg"?"Нав":"Новое";media.append(badge);}
-    const name=document.createElement("b");name.textContent=item.name[UI_LANG];
-    const about=document.createElement("small");about.textContent=item.about[UI_LANG];
-    card.append(media,name,about);
-    card.onclick=()=>chooseStyle(item.id,true);
-    strip.append(card);
-    if(styleObserver)styleObserver.observe(video);
+    const name=document.createElement("b");name.textContent=item.name[L];
+    const about=document.createElement("small");about.textContent=item.about[L];
+    media.append(video,tick);card.append(media,name,about);card.onclick=()=>chooseStyle(item.id);strip.append(card);
+    if(seen)seen.observe(video);
   });
-  strip.scrollLeft=left;
-  markStyle();
+  strip.scrollLeft=left;markStyle();
 }
-// Only the previews on screen play, so the phone does not decode all of them at once.
-const styleObserver="IntersectionObserver" in window?new IntersectionObserver(entries=>entries.forEach(entry=>{
-  if(entry.isIntersecting)entry.target.play().catch(()=>{});else entry.target.pause();
-}),{threshold:.5}):null;
 function markStyle(){
-  document.querySelectorAll(".style-card").forEach(card=>{
-    const on=card.dataset.style===settings.template;
-    card.classList.toggle("active",on);card.setAttribute("aria-pressed",on);
-  });
+  document.querySelectorAll(".style-card").forEach(c=>{const on=c.dataset.style===settings.template;c.classList.toggle("active",on);c.setAttribute("aria-pressed",on)});
 }
-let toastTimer=0;
-function chooseStyle(id,notify){
+function chooseStyle(id){
   const item=GAPCUT_STYLES.find(x=>x.id===id)||GAPCUT_STYLES[0];
   settings.template=item.id;settings.style=item.style;
-  // A template brings its own colour; the user can still pick another one below.
-  document.querySelector(`[data-color="${item.accent}"]`)?.click();
-  settings.accent=item.accent;
+  setAccent(item.accent); // a style brings its own colour; another one can still be picked
   $("contactRow").classList.toggle("hidden",!item.graphics);
-  markStyle();
-  try{localStorage.setItem("gapcut_style",item.id)}catch(e){}
-  if(!notify)return;
-  const toast=$("styleToast");
-  toast.textContent=UI_LANG==="tg"?`✓ Услуби «${item.name.tg}» интихоб шуд`:`✓ Шаблон «${item.name.ru}» применён`;
-  toast.classList.add("show");clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>toast.classList.remove("show"),1600);
+  markStyle();store.set("gapcut_style",item.id);
 }
-$("captionSize").onchange=e=>settings.captionSize=e.target.value;
-$("captionPosition").onchange=e=>settings.captionPosition=e.target.value;
-document.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-font]").forEach(x=>x.classList.toggle("active",x===b));settings.font=b.dataset.font;});
-document.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-color]").forEach(x=>x.classList.toggle("active",x===b));settings.accent=b.dataset.color;});
-$("cutMode").onchange=e=>settings.cutMode=e.target.value;
-renderStyles();
-let savedStyle="neon";try{savedStyle=localStorage.getItem("gapcut_style")||"neon"}catch(e){}
-chooseStyle(savedStyle,false);
-document.querySelectorAll(".lang-btn").forEach(b=>b.addEventListener("click",renderStyles));
+function setAccent(color){
+  settings.accent=color;
+  document.querySelectorAll("#colors button").forEach(b=>{b.classList.toggle("on",b.dataset.color===color);b.setAttribute("aria-pressed",b.dataset.color===color)});
+}
+[...new Set([...GAPCUT_STYLES.map(s=>s.accent),"FF5E9C","FFFFFF"])].forEach(color=>{
+  const b=document.createElement("button");b.type="button";b.dataset.color=color;b.style.background="#"+color;
+  b.setAttribute("aria-label","#"+color);b.onclick=()=>setAccent(color);$("colors").append(b);
+});
+document.querySelectorAll("[data-pick]").forEach(box=>{
+  const key=box.dataset.pick,buttons=[...box.children];
+  const mark=()=>buttons.forEach(b=>{b.classList.toggle("on",b.dataset.v===settings[key]);b.setAttribute("aria-pressed",b.dataset.v===settings[key])});
+  buttons.forEach(b=>b.onclick=()=>{settings[key]=b.dataset.v;mark()});mark();
+});
+document.querySelectorAll("[data-switch]").forEach(b=>{
+  const key=b.dataset.switch,mark=()=>{b.classList.toggle("on",settings[key]);b.setAttribute("role","switch");b.setAttribute("aria-checked",settings[key])};
+  b.onclick=()=>{settings[key]=!settings[key];mark()};mark();
+});
+$("names").value=store.get("om_names","");$("contact").value=store.get("om_contact","");
+// Names the user corrected in earlier videos.
+const learned=()=>{try{return JSON.parse(store.get("om_learned","[]")).filter(x=>typeof x==="string")}catch(e){return []}};
+function learn(before,after){
+  const core=x=>x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,"");
+  const plain=x=>core(x).toLowerCase().replace(/[ғқҳҷӣӯ]/g,c=>({"ғ":"г","қ":"к","ҳ":"х","ҷ":"ч","ӣ":"и","ӯ":"у"})[c]);
+  let words=learned();
+  after.forEach((line,i)=>{
+    const a=(before[i].text||"").split(/\s+/),b=(line.text||"").split(/\s+/);
+    if(a.length!==b.length)return;
+    b.forEach((word,n)=>{
+      const right=core(word),wrong=core(a[n]);
+      if(right.length<4||right===wrong)return;
+      // Only names and Tajik letters are remembered: another word may be right in another video.
+      const name=n>0&&/^\p{Lu}/u.test(right);
+      if(name||(plain(right)===plain(wrong)&&right.toLowerCase()!==wrong.toLowerCase()))words=[name?right:right.toLowerCase(),...words.filter(x=>x.toLowerCase()!==right.toLowerCase())];
+    });
+  });
+  store.set("om_learned",JSON.stringify(words.slice(0,30)));
+}
 
+/* ---- work ---- */
+const getInitData=()=>tg&&typeof tg.initData==="string"?tg.initData:"";
+function setStatus(message,percent,bad){
+  $("progress").classList.remove("hidden");$("status").textContent=message;$("status").classList.toggle("bad",!!bad);
+  $("track").parentNode.classList.toggle("hidden",percent===undefined);
+  if(percent!==undefined)$("track").style.width=Math.max(2,Math.min(100,percent))+"%";
+}
+async function apiFetch(path,options={}){
+  let r;
+  try{r=await fetch(API+path,options)}catch(e){throw new Error(t("server"))}
+  if(r.ok)return r;
+  let detail="";try{detail=(await r.json()).detail}catch(e){}
+  throw new Error(typeof detail==="string"&&detail?detail:t("server")+" ("+r.status+")");
+}
+async function waitForJob(id){
+  const end=Date.now()+40*60*1000;let misses=0;
+  // Polling only shows progress: the server goes on even if the app is closed.
+  while(Date.now()<end){
+    let job=null;
+    try{job=await (await apiFetch("/api/jobs/"+encodeURIComponent(id),{headers:{"X-Init-Data":getInitData()}})).json();misses=0}
+    catch(e){if(++misses>=5)throw e}
+    if(job){
+      if(job.status==="error")throw new Error(job.error||t("server"));
+      if(job.status==="done")return job;
+      const p=job.progress||0;
+      if(job.status==="rendering")setStatus(t("rendering")+" "+p+"%. "+t("canClose"),40+p*.6);
+      else setStatus(t(p>=91?"building":"hearing")+" "+t("canClose"),10+p*.3);
+    }
+    await new Promise(done=>setTimeout(done,3000));
+  }
+  throw new Error(t("long"));
+}
+function working(on){
+  busy=on;["start","chatBtn","downloadBtn","retextBtn"].forEach(id=>$(id).disabled=on);$("file").disabled=on;
+  $("start").classList.toggle("hidden",on);
+}
+function upload(body){ // XMLHttpRequest, because fetch cannot report upload progress
+  return new Promise((ok,fail)=>{
+    const x=new XMLHttpRequest();x.open("POST",API+"/api/jobs");x.responseType="json";
+    x.upload.onprogress=e=>{if(e.lengthComputable)setStatus(t("upload")+" "+Math.round(100*e.loaded/e.total)+"%",10*e.loaded/e.total)};
+    x.onload=()=>{const d=x.response||{};x.status<300&&d.job_id?ok(d.job_id):fail(new Error(typeof d.detail==="string"?d.detail:t("server")+" ("+x.status+")"))};
+    x.onerror=()=>fail(new Error(t("server")));x.send(body);
+  });
+}
 $("start").onclick=async()=>{
   if(busy)return;
-  if(!selectedFile){
-    setStatus("Сначала нажмите «Выбрать видео» и загрузите ролик.",0);
-    return;
-  }
-  const initData=getInitData();
-  if(!initData){
-    setStatus("Откройте GAPCUT AI через Telegram-бота, затем снова запустите Mini App.",0);
-    return;
-  }
-  busy=true;$("start").disabled=true;
-  setStatus("Подготавливаем отправку видео на сервер…",2);
-  try{
-    const renderSettings={
-      style:settings.style||"neon",
-      video_format:settings.format,
-      subtitles:settings.captions?"1":"0",
-      emojis:settings.emojis?"1":"0",
-      cards:settings.cards?"1":"0",
-      hook:settings.hook?"1":"0",
-      broll:settings.images?"auto":"off",
-      cut:settings.cutMode||"light",
-      size:settings.captionSize||"l",
-      position:settings.captionPosition||"auto",
-      accent:settings.accent||"FF2A1F",
-      sfx:settings.textSounds?"1":"0",
-      sound:settings.textSounds?"normal":"off",
-      camera:settings.camera?"dynamic":"off",
-      grade:"cinematic",
-      music:"off",
-      music_level:"low",
-      music_sync:"1",
-      zoom:settings.introZoom?"1":"0",
-      fx:"1",
-      anim:settings.captions?"mix":"",
-      anim_out:settings.captions?"auto":"",
-      trans:"auto",
-      font:settings.font||"Montserrat",
-      fontmix:"1",
-      contact:GAPCUT_STYLES.find(x=>x.id===settings.template)?.graphics?$("contact").value.trim():""
-    };
-    const upload=new FormData();
-    upload.append("file",selectedFile,selectedFile.name);
-    upload.append("language",settings.language);
-    upload.append("quality",$("quality").value);
-    upload.append("render_settings",JSON.stringify(renderSettings));
-    upload.append("init_data",initData);
-
-    setStatus("Видео бор шуда истодааст…",5);
-    const created=await apiFetch("/api/jobs",{method:"POST",body:upload});
-    const first=await created.json();
-    const jobId=first.job_id;
-    if(!jobId)throw new Error("Сервер рақами вазифаро барнагардонд.");
-
-    setStatus("ИИ монтажро оғоз кард…",10);
-    const finished=await waitForJob(jobId,job=>{
-      const p=job.progress||0;
-      if(job.status==="transcribed"||job.status==="rendering"){
-        setStatus("Монтажи ИИ · "+p+"%",Math.max(15,Math.min(95,15+p*.8)));
-      }else{
-        setStatus("ИИ кор карда истодааст · "+p+"%",Math.max(5,Math.min(90,p)));
-      }
-    });
-    transcriptLines=Array.isArray(finished.lines)?finished.lines:[];
-    showTextEditor();
-    completedJobId=jobId;
-    $("downloadBtn").classList.remove("hidden");
-    $("chatBtn").classList.remove("hidden");
-    // The server sends the video by itself; only show how it went.
-    sendVideoToChat(()=>GapcutDelivery.waitSent(API,jobId));
-  }catch(error){
-    console.error("GAPCUT AI processing error:",error);
-    setStatus("Ошибка: "+(error.message||"Неизвестная ошибка"),0);
-    alert("Не удалось смонтировать видео.\n\n"+(error.message||"Проверьте соединение и попробуйте ещё раз."));
-  }finally{
-    busy=false;$("start").disabled=false;
-  }
+  if(!clips.length){setStatus(t("noVideo"),undefined,true);$("pick").scrollIntoView({block:"center",behavior:"smooth"});return}
+  const bad=problem();if(bad){setStatus(bad,undefined,true);return}
+  const initData=getInitData();if(!initData){setStatus(t("outside"),undefined,true);return}
+  const names=$("names").value.trim(),contact=$("contact").value.trim(),s=settings;
+  store.set("om_names",names);store.set("om_contact",contact);
+  const body=new FormData();
+  clips.forEach(c=>body.append("file",c.file,c.file.name));
+  body.append("language",s.language);body.append("quality","best");
+  body.append("glossary",[names,...learned()].filter(Boolean).join(","));
+  body.append("render_settings",JSON.stringify({
+    style:s.style,video_format:s.format,subtitles:s.captions?"1":"0",clean:s.clean?"1":"0",broll:s.images?"auto":"off",
+    cut:s.cut,size:s.size,position:"auto",accent:s.accent,sfx:s.sounds?"1":"0",sound:s.sounds?"normal":"off",
+    camera:"dynamic",grade:"cinematic",music:"off",music_level:"low",music_sync:"1",zoom:"1",fx:"1",
+    anim:s.captions?"mix":"",anim_out:s.captions?"auto":"",trans:"auto",font:"Montserrat",fontmix:"1",
+    contact:GAPCUT_STYLES.find(x=>x.id===s.template)?.graphics?contact:""
+  }));
+  body.append("init_data",initData);
+  working(true);$("result").classList.add("hidden");setStatus(t("upload"),1);
+  try{const id=await upload(body);finish(id,await waitForJob(id))}
+  catch(e){setStatus(t("err")+": "+(e.message||t("server")),undefined,true)}
+  finally{working(false)}
 };
-function showTextEditor(){
-  const box=$("textLines");box.textContent="";
-  transcriptLines.forEach((line,index)=>{
-    const input=document.createElement("textarea");
-    input.rows=2;input.maxLength=300;input.value=line.text||"";input.dataset.line=index;
-    input.style.cssText="width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit;resize:vertical";
-    box.append(input);
-  });
-  $("textEditor").classList.toggle("hidden",!transcriptLines.length);
+function showResultNote(){
+  const a=lastResult&&lastResult.assembled;
+  $("resultNote").textContent=a?t("made")(a)+(a.shortened?t("short"):""):"";
 }
+function finish(id,job){
+  completedJobId=id;lastResult=job;transcriptLines=Array.isArray(job.lines)?job.lines:[];
+  const box=$("textLines");box.textContent="";
+  transcriptLines.forEach((line,i)=>{const a=document.createElement("textarea");a.rows=2;a.maxLength=300;a.value=line.text||"";a.dataset.line=i;box.append(a)});
+  $("textEditor").classList.toggle("hidden",!transcriptLines.length);
+  $("progress").classList.add("hidden");$("result").classList.remove("hidden");showResultNote();
+  $("result").scrollIntoView({block:"start",behavior:"smooth"});
+  toChat(()=>GapcutDelivery.waitSent(API,id)); // the server sends it by itself; only show how it went
+}
+async function toChat(action){
+  const say=$("sendStatus");$("chatBtn").disabled=true;say.classList.remove("bad");say.textContent=t("sending");
+  try{await action();say.textContent=t("sent")}
+  catch(e){say.classList.add("bad");say.textContent=t("notSent")+(e.message||t("err"))}
+  finally{$("chatBtn").disabled=busy}
+}
+$("chatBtn").onclick=()=>{if(completedJobId)toChat(()=>GapcutDelivery.sendToChat(API,completedJobId))};
+$("downloadBtn").onclick=async()=>{
+  if(!completedJobId)return;$("downloadBtn").disabled=true;
+  try{await GapcutDelivery.download(API,completedJobId)}
+  catch(e){$("sendStatus").classList.add("bad");$("sendStatus").textContent=t("err")+": "+(e.message||"")}
+  finally{$("downloadBtn").disabled=busy}
+};
 $("retextBtn").onclick=async()=>{
   if(busy||!completedJobId)return;
-  const lines=transcriptLines.map((line,index)=>({...line,text:document.querySelector(`[data-line="${index}"]`).value.trim()}));
-  if(!lines.some(line=>line.text)){setStatus("Матн холӣ аст.",100);return;}
-  busy=true;$("start").disabled=$("retextBtn").disabled=$("chatBtn").disabled=$("downloadBtn").disabled=true;
+  const lines=transcriptLines.map((line,i)=>({...line,text:document.querySelector(`[data-line="${i}"]`).value.trim()}));
+  if(!lines.some(x=>x.text)){setStatus(t("emptyText"),undefined,true);return}
+  learn(transcriptLines,lines);working(true);setStatus(t("rendering"),40);
   try{
     const body=new FormData();body.append("lines",JSON.stringify(lines));
     await apiFetch("/api/jobs/"+encodeURIComponent(completedJobId)+"/retext",{method:"POST",headers:{"X-Init-Data":getInitData()},body});
-    setStatus("Видео бо матни нав сохта мешавад…",5);
-    const finished=await waitForJob(completedJobId,job=>setStatus("Монтажи ИИ · "+(job.progress||0)+"%",Math.max(5,job.progress||0)));
-    transcriptLines=Array.isArray(finished.lines)?finished.lines:transcriptLines;
-    showTextEditor();
-    sendVideoToChat(()=>GapcutDelivery.waitSent(API,completedJobId));
-  }catch(error){setStatus("Ошибка: "+(error.message||"хато"),0);}
-  finally{busy=false;$("start").disabled=$("retextBtn").disabled=$("chatBtn").disabled=$("downloadBtn").disabled=false;}
+    finish(completedJobId,await waitForJob(completedJobId));
+  }catch(e){setStatus(t("err")+": "+(e.message||t("server")),undefined,true)}
+  finally{working(false)}
 };
-async function sendVideoToChat(action){
-  $("chatBtn").disabled=true;
-  setStatus("📩 Видео ба чати Telegram фиристода мешавад…",100);
-  try{
-    await action();
-    setStatus("✅ Видео ба чати шумо бо бот фиристода шуд.",100);
-  }catch(error){
-    setStatus("Видео тайёр аст, вале ба чат нарафт: "+(error.message||"хато"),100);
-  }finally{$("chatBtn").disabled=false;}
-}
-$("chatBtn").onclick=()=>{
-  if(completedJobId)sendVideoToChat(()=>GapcutDelivery.sendToChat(API,completedJobId));
-};
-$("downloadBtn").onclick=async()=>{
-  if(!completedJobId)return;
-  $("downloadBtn").disabled=true;
-  try{await GapcutDelivery.download(API,completedJobId);}
-  catch(error){setStatus("Не удалось скачать видео: "+(error.message||"Ошибка"),100);}
-  finally{$("downloadBtn").disabled=false;}
-};
+$("back").onclick=()=>{if(history.length>1)history.back();else location.href="index.html"};
+document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>applyLanguage(b.dataset.lang));
+applyLanguage(L);chooseStyle(store.get("gapcut_style","neon"));
 </script>
 </body>
 </html>

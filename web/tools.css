@@ -1,0 +1,18 @@
+/* Brings the cover, script and agents pages to the colours of app.css. */
+@font-face{font-family:Oswald;src:url(assets/oswald.woff2) format("woff2");font-weight:200 700;font-display:swap}
+:root{color-scheme:dark;--bg:#131110;--panel:#1e1b19;--panel2:#2a2623;--line:#37322d;--tx:#f7f2ec;--text:#f7f2ec;--mu:#aba197;--muted:#aba197;--grad:#ff7a1a}
+html,body{background:var(--bg)!important}
+.back,.card,.chip,.composer-box,.msg.ai,.hero,.agent,.stage,textarea,select{background:var(--panel)!important;border-color:var(--line)!important;box-shadow:none!important}
+.back{border:0!important;border-radius:12px!important;width:44px!important;height:44px!important}
+.card textarea{background:var(--bg)!important}.composer-box textarea{border:0!important}
+.composer{background:var(--bg)!important}
+.logo,.brand,h1{font-family:Oswald,sans-serif!important;font-weight:600!important;letter-spacing:0!important}
+.brand small{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.logo span{color:#ff7a1a!important}
+.ai-pill,.mark,.eyebrow{display:none!important}
+.logo{margin:0 auto 0 12px}
+.step,.up-icon,.format-chip{background:var(--panel2)!important;border-color:var(--line)!important;color:#ff9a52!important}
+.btn,.send,.run,.actions button,.msg.user{background:#ff7a1a!important;color:#1a0d03!important;box-shadow:none!important}
+.actions .light{background:var(--panel2)!important;color:var(--tx)!important}
+.msg.user .who{color:#5a2a08!important}.msg .who,.stage.final summary{color:#ff9a52}
+.stage.final{border-color:#ff7a1a!important}.hint,.foot{color:var(--mu)!important;font-size:12px!important}

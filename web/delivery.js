@@ -33,7 +33,7 @@ window.GapcutDelivery = (function () {
     if (!job.file_url) throw new Error("Видео дигар дар сервер нест.");
     const url = api + job.file_url;
     if (app && app.downloadFile && app.isVersionAtLeast && app.isVersionAtLeast("8.0")) {
-      app.downloadFile({ url: url, file_name: "GAPCUT_AI.mp4" });
+      app.downloadFile({ url: url, file_name: "OSONI_MONTAGE.mp4" });
     } else if (app && app.openLink) {
       app.openLink(url);
     } else {

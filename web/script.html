@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#100d18">
-<title>GAPCUT AI — Сценарист</title>
+<title>OSONI МОНТАЖ — Сценарист</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#100d18;--panel:#1c1726;--line:rgba(190,177,211,.14);--tx:#f7f3ff;--mu:#a198ae;--grad:linear-gradient(115deg,#ffc13d,#f02c80 53%,#8628d6)}
@@ -36,10 +36,10 @@ textarea::placeholder{color:#8e839b}
 .error{align-self:center;color:#ffb4c4;font-size:12px;text-align:center;padding:7px 10px}
 @media(min-width:520px){body{padding-top:22px}.chat{min-height:350px}}
 </style>
-</head>
+<link rel="stylesheet" href="tools.css?v=1"></head>
 <body>
 <main>
-<header><button class="back" id="back" aria-label="Назад">‹</button><div class="brand">GAPCUT AI<small id="subtitle">Умный сценарист</small></div><div class="mark">✦</div></header>
+<header><button class="back" id="back" aria-label="Назад">‹</button><div class="brand">OSONI МОНТАЖ<small id="subtitle">Умный сценарист</small></div><div class="mark">✦</div></header>
 <section class="intro"><div class="eyebrow" id="eyebrow">AI CREATIVE STUDIO</div><h1 id="title">Создадим сценарий,<br>который досмотрят</h1><p id="desc">Расскажите идею своими словами. Я задам несколько точных вопросов и подготовлю сценарий с хуком, кадрами и финалом.</p></section>
 <div class="suggestions" id="suggestions">
 <button class="chip" data-prompt="Хочу Reels на 30 секунд для Instagram">Reels · 30 сек</button>
@@ -50,14 +50,14 @@ textarea::placeholder{color:#8e839b}
 <form class="composer" id="composerForm"><div class="composer-box"><textarea id="input" rows="1" maxlength="2500" placeholder="Опишите идею видео..."></textarea><button class="send" id="send" aria-label="Отправить">➤</button></div><div class="hint" id="hint">AI задаёт вопросы по одному и собирает ваш сценарий</div></form>
 </main>
 <script>
-const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#100d18");tg.setBackgroundColor("#100d18")}catch(e){}}
-const API="https://gapcut-ai.onrender.com",lang=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code==="tg")?"tg":"ru";
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#131110");tg.setBackgroundColor("#131110")}catch(e){}}
+const API="https://gapcut-ai.onrender.com",lang=(()=>{try{return localStorage.getItem("gc_ui")==="ru"?"ru":"tg"}catch(e){return "tg"}})();
 const copy={
-ru:{subtitle:"Умный сценарист",eyebrow:"AI CREATIVE STUDIO",title:"Создадим сценарий,<br>который досмотрят",desc:"Расскажите идею своими словами. Я задам несколько точных вопросов и подготовлю сценарий с хуком, кадрами и финалом.",placeholder:"Опишите идею видео...",hint:"AI задаёт вопросы по одному и собирает ваш сценарий",ai:"AI СЦЕНАРИСТ",you:"ВЫ",welcome:"Привет! Я AI-сценарист GAPCUT. Расскажите, какое видео хотите создать — можно просто описать идею в двух словах. Я помогу уточнить детали и подготовлю сценарий.",error:"Не удалось получить ответ. Проверьте соединение и попробуйте ещё раз.",chips:["Reels · 30 сек","Продающее видео","YouTube · обучение"],prompts:["Хочу Reels на 30 секунд для Instagram","Нужен продающий сценарий для моего продукта","Хочу обучающее видео для YouTube"]},
-tg:{subtitle:"Сенариянависи зеҳнӣ",eyebrow:"AI CREATIVE STUDIO",title:"Сенарияе месозем,<br>ки то охир тамошо кунанд",desc:"Идеяатонро бо суханони худ нависед. Ман чанд саволи муҳим медиҳам ва сенарияи пурра бо оғоз, кадрҳо ва анҷом омода мекунам.",placeholder:"Идеяи видеоро нависед...",hint:"AI як-як савол медиҳад ва сенарияро месозад",ai:"AI СЕНАРИСТ",you:"ШУМО",welcome:"Салом! Ман AI-сенаристи GAPCUT ҳастам. Гӯед, чӣ гуна видео сохтан мехоҳед — метавонед идеяро бо ду-се ҷумла нависед. Ман ҷузъиётро муайян карда, сенарияи тайёр месозам.",error:"Ҷавоб гирифта нашуд. Интернетро санҷида, дубора кӯшиш кунед.",chips:["Reels · 30 сония","Видеои фурӯшӣ","YouTube · омӯзиш"],prompts:["Барои Instagram Reels-и 30-сония мехоҳам","Барои маҳсулотам сенарияи фурӯшӣ лозим аст","Видеои омӯзишӣ барои YouTube мехоҳам"]}
+ru:{subtitle:"Умный сценарист",eyebrow:"AI CREATIVE STUDIO",title:"Создадим сценарий,<br>который досмотрят",desc:"Расскажите идею своими словами. Я задам несколько точных вопросов и подготовлю сценарий с хуком, кадрами и финалом.",placeholder:"Опишите идею видео...",hint:"AI задаёт вопросы по одному и собирает ваш сценарий",ai:"AI СЦЕНАРИСТ",you:"ВЫ",welcome:"Привет! Я AI-сценарист OSONI МОНТАЖ. Расскажите, какое видео хотите создать — можно просто описать идею в двух словах. Я помогу уточнить детали и подготовлю сценарий.",error:"Не удалось получить ответ. Проверьте соединение и попробуйте ещё раз.",chips:["Reels · 30 сек","Продающее видео","YouTube · обучение"],prompts:["Хочу Reels на 30 секунд для Instagram","Нужен продающий сценарий для моего продукта","Хочу обучающее видео для YouTube"]},
+tg:{subtitle:"Сенариянависи зеҳнӣ",eyebrow:"AI CREATIVE STUDIO",title:"Сенарияе месозем,<br>ки то охир тамошо кунанд",desc:"Идеяатонро бо суханони худ нависед. Ман чанд саволи муҳим медиҳам ва сенарияи пурра бо оғоз, кадрҳо ва анҷом омода мекунам.",placeholder:"Идеяи видеоро нависед...",hint:"AI як-як савол медиҳад ва сенарияро месозад",ai:"AI СЕНАРИСТ",you:"ШУМО",welcome:"Салом! Ман AI-сенаристи OSONI МОНТАЖ ҳастам. Гӯед, чӣ гуна видео сохтан мехоҳед — метавонед идеяро бо ду-се ҷумла нависед. Ман ҷузъиётро муайян карда, сенарияи тайёр месозам.",error:"Ҷавоб гирифта нашуд. Интернетро санҷида, дубора кӯшиш кунед.",chips:["Reels · 30 сония","Видеои фурӯшӣ","YouTube · омӯзиш"],prompts:["Барои Instagram Reels-и 30-сония мехоҳам","Барои маҳсулотам сенарияи фурӯшӣ лозим аст","Видеои омӯзишӣ барои YouTube мехоҳам"]}
 };
 const t=copy[lang];document.documentElement.lang=lang;
-["subtitle","eyebrow","desc","placeholder","hint"].forEach(k=>{const e=document.getElementById(k);if(k==="placeholder")e.placeholder=t[k];else e.textContent=t[k]});
+["subtitle","eyebrow","desc","placeholder","hint"].forEach(k=>{if(k==="placeholder")document.getElementById("input").placeholder=t[k];else document.getElementById(k).textContent=t[k]});
 document.getElementById("title").innerHTML=t.title;
 document.querySelectorAll(".chip").forEach((e,i)=>{e.textContent=t.chips[i];e.dataset.prompt=t.prompts[i]});
 const chat=document.getElementById("chat"),input=document.getElementById("input"),send=document.getElementById("send");let history=[],busy=false;

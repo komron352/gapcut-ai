@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tg"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fff"><title>GAPCUT AI — Cover Studio</title>
+<meta name="theme-color" content="#fff"><title>OSONI МОНТАЖ — Cover Studio</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#080a12;--panel:#111522;--panel2:#171d2d;--line:rgba(255,255,255,.09);--tx:#f7f8ff;--mu:#9aa3b8;--blue:#6b8cff;--violet:#9b6bff;--grad:linear-gradient(115deg,#4b8cff,#8d5bff 58%,#c15cff)}
@@ -40,10 +40,10 @@ textarea::placeholder{color:#68738b}textarea:focus{border-color:#7d76ff;box-shad
 .actions{display:none;gap:9px;margin-top:13px}.actions button{flex:1;border:0;border-radius:13px;padding:14px;font-weight:850;background:var(--grad);color:#fff}.actions .light{background:rgba(255,255,255,.06);color:#f7f8ff;border:1px solid var(--line)}
 .result-note{color:#8993aa;text-align:center;font-size:11px;margin-top:10px}
 @media(max-width:360px){body{padding-left:12px;padding-right:12px}.card{padding:14px}.upload-grid{gap:8px}}
-</style></head><body><main>
-<header><button class="back" id="back" aria-label="Назад">←</button><div class="logo">GAPCUT<span>.</span></div><div class="ai-pill">✦ AI STUDIO</div></header>
+</style><link rel="stylesheet" href="tools.css?v=1"></head><body><main>
+<header><button class="back" id="back" aria-label="Назад">←</button><div class="logo">OSONI <span>МОНТАЖ</span></div><div class="ai-pill">✦ AI STUDIO</div></header>
 <h1>Создать обложку</h1>
-<p class="lead">Введите заголовок — GAPCUT создаст дизайн.</p>
+<p class="lead">Введите заголовок — ИИ создаст дизайн.</p>
 <section id="coverPanel" class="show">
   <div class="card">
     <div class="heading"><span class="step">01</span> Фото или кадр из видео</div>
@@ -67,7 +67,7 @@ textarea::placeholder{color:#68738b}textarea:focus{border-color:#7d76ff;box-shad
   <button class="btn" id="makeCover">✦ Создать обложку</button>
 </section>
 <div class="status" id="status">Сначала выберите фото или видео.</div>
-<section class="card result-card" id="result"><div class="heading"><span class="step">03</span> Готовый результат</div><div class="result-stage"><div id="previewBackdrop"></div><img id="preview" alt="GAPCUT AI Cover 9:16"></div><div class="actions" id="actions"><button id="save">↓ Скачать</button><button class="light" id="again">Новая обложка</button></div><div class="result-note">Готово для Instagram Reels · 9:16</div></section>
+<section class="card result-card" id="result"><div class="heading"><span class="step">03</span> Готовый результат</div><div class="result-stage"><div id="previewBackdrop"></div><img id="preview" alt="OSONI МОНТАЖ Cover 9:16"></div><div class="actions" id="actions"><button id="save">↓ Скачать</button><button class="light" id="again">Новая обложка</button></div><div class="result-note">Готово для Instagram Reels · 9:16</div></section>
 <canvas id="canvas" style="display:none"></canvas>
 </main>
 <style>@import url("https://fonts.googleapis.com/css2?family=Anton&family=Black+Ops+One&family=Bebas+Neue&family=Bowlby+One+SC&family=Bungee&family=Russo+One&family=Teko:wght@600;700&family=Caveat:wght@600;700&family=Playfair+Display:wght@500;600;700&display=swap");</style>
@@ -84,7 +84,7 @@ $("file").onchange=e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.start
 $("videoFile").onchange=e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith("video/")){setStatus("Пожалуйста, выберите видео.");return}if(f.size>100*1024*1024){setStatus("Размер видео не должен превышать 100 МБ.");return}if(sourceVideoUrl)URL.revokeObjectURL(sourceVideoUrl);sourceVideoUrl=URL.createObjectURL(f);const v=$("sourceVideo");v.src=sourceVideoUrl;v.style.display="block";$("frameControls").style.display="block";sourceImage=null;v.onloadedmetadata=()=>{const max=Math.max(.1,v.duration-.1);$("frameTime").max=String(max);$("frameTime").value=String(Math.min(1,max));v.currentTime=Number($("frameTime").value);setStatus("Видео загружено. Выберите кадр.")}};
 $("frameTime").oninput=()=>{const v=$("sourceVideo");if(v.readyState>=1)v.currentTime=Number($("frameTime").value)};
 $("captureFrame").onclick=async()=>{const v=$("sourceVideo");if(!v.videoWidth||!v.videoHeight){setStatus("Подождите, видео загружается.");return}if(v.seeking)await new Promise(resolve=>v.addEventListener("seeked",resolve,{once:true}));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0,c.width,c.height);sourceImage=await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",.92));if(!sourceImage){setStatus("Не удалось получить кадр.");return}setStatus("Кадр выбран.")};
-$("makeCover").onclick=async()=>{const title=$("coverText").value.trim();if(!sourceImage){setStatus("Сначала выберите фото или кадр из видео.");return}if(title.length<2){setStatus("Введите заголовок обложки.");return}if(!tg?.initData){setStatus("Откройте GAPCUT через Telegram.");return}const btn=$("makeCover");btn.disabled=true;btn.textContent="AI создаёт обложку...";$("result").style.display="none";setStatus("");try{const form=new FormData();const file=sourceImage instanceof File?sourceImage:new File([sourceImage],"video-frame.jpg",{type:"image/jpeg"});form.append("image",file);form.append("title",title);form.append("init_data",tg.initData);const response=await fetch(API+"/api/covers/flux",{method:"POST",body:form});if(!response.ok){let message="Ошибка генерации ("+response.status+")";try{const data=await response.json();message=data.detail||message}catch(e){}throw Error(message)}const blob=await response.blob();if(!blob.type.startsWith("image/"))throw Error("Сервер не вернул изображение.");showResult(blob);setStatus("Готово! AI-обложка создана.")}catch(error){setStatus("Ошибка: "+error.message)}finally{btn.disabled=false;btn.textContent="✦ Создать обложку"}};
-$("save").onclick=()=>{if(!resultBlob)return;const url=URL.createObjectURL(resultBlob),a=document.createElement("a");a.href=url;a.download="GAPCUT_AI_FLUX_Cover.jpg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
+$("makeCover").onclick=async()=>{const title=$("coverText").value.trim();if(!sourceImage){setStatus("Сначала выберите фото или кадр из видео.");return}if(title.length<2){setStatus("Введите заголовок обложки.");return}if(!tg?.initData){setStatus("Откройте приложение через Telegram-бота.");return}const btn=$("makeCover");btn.disabled=true;btn.textContent="AI создаёт обложку...";$("result").style.display="none";setStatus("");try{const form=new FormData();const file=sourceImage instanceof File?sourceImage:new File([sourceImage],"video-frame.jpg",{type:"image/jpeg"});form.append("image",file);form.append("title",title);form.append("init_data",tg.initData);const response=await fetch(API+"/api/covers/flux",{method:"POST",body:form});if(!response.ok){let message="Ошибка генерации ("+response.status+")";try{const data=await response.json();message=data.detail||message}catch(e){}throw Error(message)}const blob=await response.blob();if(!blob.type.startsWith("image/"))throw Error("Сервер не вернул изображение.");showResult(blob);setStatus("Готово! AI-обложка создана.")}catch(error){setStatus("Ошибка: "+error.message)}finally{btn.disabled=false;btn.textContent="✦ Создать обложку"}};
+$("save").onclick=()=>{if(!resultBlob)return;const url=URL.createObjectURL(resultBlob),a=document.createElement("a");a.href=url;a.download="OSONI_Cover.jpg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};
 $("again").onclick=()=>{window.scrollTo({top:0,behavior:"smooth"});setStatus("Выберите новое фото и введите заголовок.")};
 </script></body></html>

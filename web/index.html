@@ -1,254 +1,122 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="tg">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#ffffff">
-<title>GAPCUT AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131110">
+<title>OSONI МОНТАЖ</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="delivery.js"></script>
+<script src="delivery.js?v=2"></script>
+<script src="styles.js"></script>
+<link rel="stylesheet" href="app.css?v=1">
 <style>
-:root{--bg:#fff;--soft:#f3f3f6;--line:#e7e7ee;--tx:#14131a;--mu:#85829a;--g:linear-gradient(135deg,#ffa31a 0%,#ff3d7f 50%,#8b3dff 100%)}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans","DejaVu Sans",sans-serif}
-body{min-height:100vh;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px calc(env(safe-area-inset-bottom,0px) + 110px)}
-main{max-width:520px;margin:0 auto}
-.top{display:flex;align-items:center;gap:10px;margin-bottom:18px}
-.logo{font-size:23px;font-weight:900;letter-spacing:-.5px}.logo i{font-style:normal;background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ava{margin-left:auto;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--g);background-size:cover}
-.tab{display:none}.tab.on{display:block}
-.hero{position:relative;overflow:hidden;width:100%;border:0;text-align:left;border-radius:26px;padding:24px 20px;color:#fff;display:flex;align-items:center;gap:14px;background:radial-gradient(120% 140% at 0% 100%,#7a2d4a 0%,transparent 55%),radial-gradient(80% 100% at 100% 0%,#35205a 0%,transparent 60%),#17141f;box-shadow:0 16px 34px rgba(20,19,26,.25)}
-.hero b{display:block;font-size:24px;margin-bottom:6px}.hero small{display:block;color:#cfc9e0;font-size:14px;line-height:1.35;max-width:210px}
-.plus{margin-left:auto;flex:none;width:50px;height:50px;border-radius:50%;background:#fff;color:#14131a;display:grid;place-items:center;font-size:30px;font-weight:300}
-.hero:active,.item:active,.big:active{transform:scale(.98)}
-.row{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 10px}.row b{font-size:17px}.row span{color:var(--mu);font-size:14px}
-.empty{background:var(--soft);border-radius:22px;padding:34px 20px;text-align:center;color:var(--mu);line-height:1.45}
-.empty button{margin-top:16px}
-.btn{border:0;border-radius:16px;padding:15px 26px;font-size:16px;font-weight:800;color:#fff;background:var(--g);box-shadow:0 10px 22px rgba(255,61,127,.3)}
-h2{font-size:26px;margin:4px 0 16px;font-weight:900}
-.card{background:var(--soft);border-radius:22px;padding:6px 16px;margin-bottom:14px}
-.item{display:flex;align-items:center;gap:12px;width:100%;padding:15px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--tx);font:inherit;font-size:16px;text-align:left;text-decoration:none}
-.item:first-child{border-top:0}.item i{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-size:19px;background:#fff}
-.item b{flex:1;font-weight:700}.item span{color:var(--mu);font-size:14px}
-.who{display:flex;align-items:center;gap:16px;padding:16px 0}
-.pic{flex:none;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:900;color:#fff;background:var(--g);background-size:cover;background-position:center}
-.who b{display:block;font-size:22px;line-height:1.15;word-break:break-word}.who small{color:var(--mu);font-size:14px}
-.tags{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px}.tag{padding:6px 12px;border-radius:999px;background:#fff;font-size:12px;font-weight:700}
-nav{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);max-width:496px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;padding:10px 6px 8px;border-radius:28px;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);box-shadow:0 10px 36px rgba(20,19,26,.16);border:1px solid var(--line)}
-nav a,nav button{border:0;background:none;color:var(--mu);font:inherit;font-size:11px;font-weight:700;padding:4px 0;text-align:center;text-decoration:none}
-nav i{display:block;font-style:normal;font-size:21px;margin-bottom:3px}
-nav .on{color:var(--tx)}
-nav .big{margin-top:-34px;color:var(--tx);transition:transform .1s}
-nav .big i{width:62px;height:62px;margin:0 auto 4px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:26px;background:var(--g);box-shadow:0 10px 22px rgba(255,61,127,.45),0 0 0 5px #fff}
-.job-card{background:var(--soft);border-radius:18px;padding:15px;margin:0 0 12px}.job-head{display:flex;align-items:center;gap:10px}.job-head b{flex:1;overflow-wrap:anywhere}.job-meta{font-size:12px;color:var(--mu);margin-top:7px}.job-actions{display:flex;gap:8px;margin-top:12px}.job-actions button{border:0;border-radius:12px;padding:11px 14px;font-weight:800;background:#17141f;color:#fff}.job-actions button:disabled{opacity:.5}
-button:focus-visible,a:focus-visible{outline:3px solid #8b3dff;outline-offset:2px}
-@media (prefers-reduced-motion:no-preference){.tab.on{animation:in .25s ease both}@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
-
-/* GAPCUT premium interface refresh — visual layer only */
-:root{--bg:#080b14;--soft:#111827;--line:rgba(148,163,184,.16);--tx:#f7f9ff;--mu:#98a5ba;--g:linear-gradient(135deg,#39b7ff,#5968ff 55%,#a855f7)}
-html,body{background:radial-gradient(100% 55% at 50% -10%,#1b2c52 0%,#080b14 68%);color:var(--tx)}
-body{padding-left:16px;padding-right:16px}
-.logo{letter-spacing:1.2px}.logo i{background:linear-gradient(110deg,#4fc3ff,#7885ff);-webkit-background-clip:text;background-clip:text}
-.top{margin-bottom:24px}.ava{border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 22px #0008}
-.hero{min-height:154px;border:1px solid rgba(120,160,255,.24);border-radius:25px;background:radial-gradient(100% 130% at 100% 0%,#263f75 0%,transparent 55%),linear-gradient(145deg,#17243d,#101827 70%);box-shadow:0 18px 44px #0007}
-.hero b{font-size:26px;letter-spacing:-.6px}.hero small{color:#bac9e5}.plus{background:linear-gradient(135deg,#39b7ff,#5968ff);color:white;box-shadow:0 8px 24px #347dff55}
-.row{margin-top:28px}.row b{color:#f4f7ff}
-.empty,.card,.job-card{background:linear-gradient(145deg,#141d2e,#101725);border:1px solid var(--line);color:var(--tx)}
-.empty{color:#a8b4c9}.item{color:var(--tx);border-color:var(--line)}.item i{background:#1c2940;color:#8fcfff}
-.item span{color:#91a1bb}.who small,.job-meta{color:#9baac1}.tag{background:#1c2940;color:#c8dcff}
-h2{color:#f7f9ff}
-.btn{background:linear-gradient(110deg,#39b7ff,#5968ff 60%,#8b5cf6);box-shadow:0 10px 28px #356dff44}
-nav{background:rgba(12,18,31,.91);border:1px solid rgba(148,163,184,.2);box-shadow:0 12px 40px #0009}
-nav a,nav button{color:#91a0b8}nav .on{color:#fff}nav .big i{background:linear-gradient(135deg,#39b7ff,#5968ff 60%,#8b5cf6);box-shadow:0 10px 25px #356dff66,0 0 0 5px #0c1220}
-.job-actions button{background:#263b61;color:#fff}
-
-
-.invite-card{padding:24px 18px;text-align:center}.invite-icon{font-size:42px;margin:8px 0 14px}.invite-card>b{display:block;font-size:21px}.invite-card p{color:var(--mu);line-height:1.5;margin:10px 0 22px}.invite-card .btn{width:100%}.invite-link{margin-top:14px;color:#a99bbd;font-size:12px;overflow-wrap:anywhere}.studio-hero{margin-bottom:18px}.studio-cover{border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#171323,#21172c);padding:18px 14px!important}.studio-cover i{font-size:24px;background:#261b35!important;color:#fff!important}.studio-cover b{display:flex;flex-direction:column;gap:5px}.studio-cover b small{font-size:13px;color:var(--mu);font-weight:500}.studio-cover em{font-style:normal;font-size:10px;font-weight:900;color:#fff;background:var(--g);padding:6px 9px;border-radius:99px}
-
-/* Brandly-inspired GAPCUT visual system */
-:root{--bg:#100d18;--soft:#1c1726;--line:rgba(190,177,211,.13);--tx:#f7f3ff;--mu:#93899f;--g:linear-gradient(115deg,#ffc13d 0%,#f02c80 53%,#8628d6 100%)}
-html,body{background:#100d18!important;color:var(--tx)!important}body{padding:calc(env(safe-area-inset-top,0px) + 20px) 17px calc(env(safe-area-inset-bottom,0px) + 118px)}main{max-width:520px}.top{margin:7px 0 24px;min-height:38px}.logo{font-size:22px;font-weight:950;letter-spacing:-1.1px}.logo i{background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}.top-actions{margin-left:auto;display:flex;align-items:center;gap:8px}.round-action{width:40px;height:40px;border-radius:50%;border:1px solid rgba(196,179,220,.19);background:#1d1828;color:#f5efff;font-size:19px;box-shadow:0 4px 11px #0004;display:grid;place-items:center}.token-pill{height:42px;min-width:78px;border:0;border-radius:25px;background:var(--g);color:white;font-size:16px;font-weight:850;padding:0 13px;box-shadow:0 7px 18px #d3298a25}.tab.on{animation:in .22s ease both}h2{font-size:29px;margin:8px 0 24px;letter-spacing:-.6px}.hero{border:1px solid rgba(255,255,255,.045);background:radial-gradient(90% 140% at 100% 0%,#45204f 0%,transparent 62%),linear-gradient(135deg,#21192d,#171321 75%);border-radius:30px;box-shadow:0 16px 34px #0005;padding:26px 22px;min-height:142px}.hero b{font-size:26px;letter-spacing:-.5px}.hero small{font-size:15px;color:#a79bb5;max-width:260px;line-height:1.4}.plus{width:54px;height:54px;background:var(--g);color:white;font-size:32px;box-shadow:0 7px 20px #e02d8a38}.row{margin:30px 0 13px}.row b{font-size:19px;color:#f5effb}.card,.empty,.job-card{background:#1c1726!important;border:1px solid rgba(190,177,211,.11)!important;border-radius:27px!important;box-shadow:0 8px 22px #0003}.empty{padding:28px 18px;color:#968ba4}.btn{background:var(--g);border-radius:28px;box-shadow:0 9px 23px #d92d8a28}.photo-entry{margin-top:18px;padding:7px 18px}.item{border-color:rgba(190,177,211,.12);color:#f5effb;padding:17px 0;font-size:17px}.item i{width:42px;height:42px;border-radius:50%;background:#282033;color:#c7b9d8;font-size:21px}.item b{font-size:17px}.item span{color:#8e849b}.who{padding:14px 0 18px;gap:17px}.pic{width:82px;height:82px;background:var(--g);font-size:28px}.who b{font-size:21px}.who small{font-size:15px;color:#978ca4}.profile-name{min-width:0}.balance-card{padding:20px 20px 22px}.balance-line{display:flex;align-items:center;gap:12px;margin:8px 0 20px;color:#f7f1ff}.balance-symbol{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:#292234;color:#ffd34c;font-size:25px}.balance-line>span:last-child{display:grid;gap:3px}.balance-line small{color:#988da6;font-size:13px}.balance-line b{font-size:21px}.balance-btn{width:100%;border:0;border-radius:40px;padding:17px 16px;background:var(--g);color:white;font-size:18px;font-weight:850;box-shadow:0 10px 25px #d92d8a30}.profile-menu{padding:5px 20px;margin-top:17px}.profile-menu .item{min-height:72px}.profile-menu .item b small{display:block;margin-top:4px;font-size:13px;color:#92889e;font-weight:500}.invite-profile i{font-size:22px}.studio-hero{min-height:220px;padding:26px 22px;align-items:center;background:radial-gradient(95% 140% at 100% 0%,#4a174b 0%,transparent 62%),linear-gradient(140deg,#211a2d,#171321)}.studio-hero>span:first-child{flex:1;min-width:0}.studio-hero b{font-size:27px}.studio-hero small{font-size:15px;max-width:210px}.studio-cta{display:inline-flex;align-items:center;gap:17px;margin-top:18px;padding:10px 12px 10px 20px;border-radius:40px;background:#f7f1ff;color:#21182c;font-size:15px;font-weight:850}.studio-cta i{font-style:normal;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--g);color:white;font-size:21px}.studio-thumb{width:112px;height:154px;flex:none;border:3px solid #f7f1ff;border-radius:18px;transform:rotate(5deg);display:grid;place-items:center;background:linear-gradient(160deg,#6b4a38,#251b27 54%,#a05b45);box-shadow:0 10px 25px #0006}.studio-thumb span{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#fff3;color:#fff;font-size:17px}.studio-cover{padding:14px 0!important;background:transparent!important;border:0!important;box-shadow:none!important}.studio-cover i{border-radius:13px;width:82px;height:76px;background:linear-gradient(145deg,#3a263e,#221a2b)!important}.studio-cover em{font-style:normal;font-size:11px;font-weight:900;color:white;background:var(--g);padding:6px 10px;border-radius:20px}.studio-cover b{display:flex;flex-direction:column;gap:4px}.studio-cover b small{font-size:14px;color:#92889e;font-weight:500}.invite-card{padding:24px 18px;text-align:center}.invite-card>b{display:block;font-size:21px}.invite-card p{color:var(--mu)}.invite-link{color:#a99bbd}
-nav{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);max-width:500px;grid-template-columns:repeat(5,1fr);padding:11px 7px 9px;border-radius:30px;background:rgba(29,23,39,.97);border:1px solid rgba(195,178,219,.15);box-shadow:0 12px 34px #0008;backdrop-filter:blur(18px)}nav a,nav button{font-size:11px;color:#8f859d;padding:4px 0}nav i{font-size:23px;margin-bottom:5px}nav .on{color:#fff}nav .big{margin-top:-33px}nav .big i{width:74px;height:74px;border-radius:50%;background:var(--g);box-shadow:0 9px 24px #d92d8a45,0 0 0 6px #100d18;font-size:28px}nav .big span{color:#fff}
-body.light{--bg:#f7f4fa;--soft:#fff;--tx:#211a2b;--mu:#786e82;background:#f7f4fa!important;color:#211a2b!important}body.light .card,body.light .empty,body.light .job-card{background:#fff!important;border-color:#e9e2ef!important}body.light .hero{background:linear-gradient(135deg,#fff0f6,#f0e9fa)}body.light .hero b,body.light h2,body.light .row b,body.light .item{color:#211a2b}body.light .hero small,body.light .item span{color:#776c83}body.light nav{background:rgba(255,255,255,.96);border-color:#e9e2ef}body.light nav .big i{box-shadow:0 9px 24px #d92d8a45,0 0 0 6px #f7f4fa}body.light .round-action{background:#fff;color:#34273f;border-color:#e9e2ef}body.light .profile-menu .item b small{color:#81758c}body.light .balance-line{color:#211a2b}
-
-/* Reference-matched bottom navigation and cover examples */
-nav.brandly-nav{position:fixed;z-index:50;left:0;right:0;bottom:0;width:100%;max-width:none;transform:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:0;padding:10px 10px calc(env(safe-area-inset-bottom,0px) + 12px);border:0;border-top:1px solid rgba(190,177,211,.16);border-radius:0;background:#1c1726;box-shadow:0 -8px 26px #0003;backdrop-filter:blur(18px)}
-nav.brandly-nav button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 2px;background:transparent;border:0;color:#8e849b;font-size:clamp(10px,3vw,13px);font-weight:750;white-space:nowrap}
-nav.brandly-nav button i{display:grid;place-items:center;width:100%;height:32px;margin:0;font-style:normal}
-nav.brandly-nav button i svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-nav.brandly-nav button.on{color:#f7f1ff}
-nav.brandly-nav button.big{margin:0;transform:translateY(-1px);gap:4px}
-nav.brandly-nav button.big i{width:clamp(74px,19vw,82px);height:clamp(74px,19vw,82px);margin-top:-53px;border-radius:50%;background:var(--g);display:grid;place-items:center;box-shadow:0 7px 18px #d92d8a35,0 0 0 5px #100d18}
-nav.brandly-nav button.big i svg{width:35px;height:35px;stroke:white;fill:white;stroke-width:.7}
-nav.brandly-nav button.big span{color:#f7f1ff;font-weight:850}
-body{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 112px)!important}
-.studio-cover{display:flex!important;align-items:center;gap:9px;min-height:100px;padding:11px 0!important}.script-sample{flex:none;width:82px;height:76px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:radial-gradient(circle at 75% 20%,#8b3fd1 0%,transparent 48%),linear-gradient(145deg,#342044,#1a1729);border:1px solid #8d62bd55;box-shadow:0 7px 16px #0005;font-size:28px}.script-sample small{font-size:10px;font-weight:950;letter-spacing:2px;color:#f3d5ff}.studio-script b{font-size:clamp(14px,4vw,18px)}
-.cover-samples{position:relative;flex:0 0 132px;width:132px;height:104px;margin-left:0;display:flex;align-items:center;justify-content:center}.cover-samples img{display:block;width:132px;height:104px;object-fit:contain;filter:drop-shadow(0 7px 13px #0008)}
-.cover-samples .sample{position:absolute;bottom:3px;width:45px;height:67px;border-radius:9px;border:1.5px solid #eee6f4;box-shadow:0 4px 10px #0006;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:4px 2px;color:white;text-align:center;overflow:hidden}
-.cover-samples .sample b{font-size:8px;line-height:1.05;text-shadow:0 2px 4px #000}.cover-samples .sample small{font-size:5px;font-weight:900;letter-spacing:.2px;text-shadow:0 2px 4px #000}
-.cover-samples .sample-one{left:2px;transform:rotate(-12deg);background:linear-gradient(155deg,#b72c3b 0%,#36121f 45%,#0d1019 100%)}
-.cover-samples .sample-two{left:21px;bottom:7px;transform:rotate(-3deg);background:linear-gradient(155deg,#f24b35 0%,#8e202d 42%,#111 100%)}
-.cover-samples .sample-three{left:42px;transform:rotate(9deg);background:linear-gradient(155deg,#352a59 0%,#151425 50%,#bd6a45 100%)}
-.studio-cover>b{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:clamp(14px,4vw,18px);position:relative;z-index:1}
-.studio-cover>b small{font-size:clamp(11px,3.1vw,13px);line-height:1.25;color:#93899f;font-weight:500}
-.studio-cover em{flex:none;font-size:9px;letter-spacing:.6px;padding:5px 7px}.studio-cover>span:last-child{font-size:22px;padding-right:6px}
-@media(max-width:390px){nav.brandly-nav{padding-left:4px;padding-right:4px}nav.brandly-nav button{font-size:10px}.cover-samples{flex-basis:112px;width:112px;height:92px}.cover-samples img{width:112px;height:92px}.studio-cover{gap:7px}}
+.start{display:block;border-radius:20px;background:var(--ac);color:var(--on);padding:24px 20px 20px;text-decoration:none;margin-bottom:30px}
+.start strong{display:block;font:600 34px/1.12 Oswald,sans-serif;text-wrap:balance}
+.start p{margin:10px 0 20px;font-size:16px;max-width:34ch}
+.start span{display:block;border-radius:14px;background:var(--on);color:#fff;font-weight:700;font-size:17px;text-align:center;padding:15px}
 </style>
-  <link rel="stylesheet" href="cinematic.css?v=1">
 </head>
 <body>
 <main>
-  <div class="top"><div class="logo">GAPCUT<i>.</i></div><div class="top-actions"><button class="round-action" id="themeBtn" aria-label="Сменить тему">☼</button><button class="round-action" id="noticeBtn" aria-label="Уведомления">🔔</button><button class="token-pill" id="tokenBtn">◉ <span>0</span></button></div></div>
+  <header>
+    <div class="brand">OSONI <b>МОНТАЖ</b></div>
+    <div class="langs"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="tg">TJ</button></div>
+  </header>
 
-  <section class="tab on" id="t-home">
-    <button class="hero home-hero" id="newBtn"><span><b id="newT"></b><small id="newS"></small></span><span class="plus">+</span></button>
-    <div class="card photo-entry"><a class="item" id="photoBtn" href="photo.html"><i>▧</i><b id="photoT"></b><span>›</span></a></div>
-    <div class="row"><b id="lastT"></b></div>
-    <div class="empty"><span id="lastE"></span><br><button class="btn" data-go id="lastB"></button></div>
-  </section>
+  <a class="start" href="editor.html"><strong data-t="startT"></strong><p data-t="startS"></p><span data-t="startB"></span></a>
 
-  <section class="tab" id="t-invite">
-    <h2 id="inviteT"></h2>
-    <div class="card invite-card"><div class="invite-icon">👥</div><b id="inviteLead"></b><p id="inviteDesc"></p><button class="btn" id="inviteBtn"></button><div class="invite-link" id="inviteLink"></div></div>
-  </section>
-  <section class="tab" id="t-studio">
-    <h2 id="studioT"></h2>
-    <button class="hero studio-hero" id="studioNewBtn"><span><b id="studioNewT"></b><small id="studioNewS"></small><span class="studio-cta" id="studioCta">Смонтировать <i>→</i></span></span><span class="studio-thumb"><span>▶</span></span></button>
-    <div class="row"><b id="studioMoreT"></b></div>
-    <a class="item studio-cover" href="photo.html?mode=cover"><div class="cover-samples" aria-hidden="true"><img src="assets/cover-samples.webp" alt=""></div><b><span id="coverT"></span><small id="coverS"></small></b><em>NEW</em><span>›</span></a>
-    <a class="item studio-cover studio-script" href="script.html"><div class="script-sample" aria-hidden="true">✍️<small>AI</small></div><b><span id="scriptT"></span><small id="scriptS"></small></b><em>NEW</em><span>›</span></a>
-    <a class="item studio-cover" href="agents.html"><div class="script-sample" aria-hidden="true">✦<small>AI</small></div><b><span>Multi-Agent Studio</span><small>5 AI specialists · Script · Director · Edit · Subtitles</small></b><em>NEW</em><span>›</span></a>
-  </section>
-  <section class="tab" id="t-res">
-    <h2 id="resT"></h2>
-    <div id="jobList"></div>
-    <div class="empty" id="resEmpty"><span id="resE"></span><br><button class="btn" data-go id="resB"></button></div>
+  <section>
+    <h2 data-t="styles"></h2>
+    <p class="note" data-t="stylesS"></p>
+    <div class="strip" id="styles"></div>
   </section>
 
-  <section class="tab" id="t-prof">
-    <h2 id="profT"></h2>
-    <div class="card balance-card">
-      <div class="who"><div class="pic" id="av">G</div><div class="profile-name"><b id="uname"></b><small id="uhandle"></small></div></div><div class="tags" id="tags" hidden></div>
-      <div class="balance-line"><span class="balance-symbol">◉</span><span><small id="balanceLabel">Ваш баланс</small><b><span id="balanceValue">0</span> <small>токенов</small></b></span></div>
-      <button class="balance-btn" id="topupBtn">Пополнить баланс</button>
-    </div>
-    <div class="card profile-menu">
-      <button class="item invite-profile" id="inviteProfileBtn"><i>♧</i><b><span id="inviteProfileT">Пригласить друга</span><small id="inviteProfileS">Поделитесь ссылкой на GAPCUT AI</small></b><span>›</span></button>
-    </div>
-    <div class="card profile-menu">
-      <button class="item" id="langRow"><i>◎</i><b id="langL"></b><span id="langV"></span></button>
-      <button class="item" id="themeRow"><i>☾</i><b id="themeLabel">Тема</b><span id="themeValue">Тёмная</span></button>
-      <a class="item" id="telegramA" target="_blank" rel="noopener"><i>♢</i><b id="loginLabel">Вход и уведомления</b><span>›</span></a>
-      <a class="item" id="chA" target="_blank" rel="noopener"><i>♧</i><b id="chL"></b><span>›</span></a>
-      <a class="item" id="supA" target="_blank" rel="noopener"><i>◉</i><b id="supL"></b><span>›</span></a>
-      <div class="item"><i>ⓘ</i><b id="aboutL"></b><span>v4.0</span></div>
+  <section>
+    <h2 data-t="jobs"></h2>
+    <p class="note" id="jobsNote"></p>
+    <div class="jobs" id="jobs"></div>
+  </section>
+
+  <section>
+    <h2 data-t="more"></h2>
+    <div class="list">
+      <a class="line" href="photo.html?mode=cover"><span><span data-t="cover"></span><small data-t="coverS"></small></span><span class="go">›</span></a>
+      <a class="line" href="script.html"><span><span data-t="script"></span><small data-t="scriptS"></small></span><span class="go">›</span></a>
+      <a class="line" data-link="https://t.me/gapcutai" href="https://t.me/gapcutai"><span data-t="channel"></span><span class="go">›</span></a>
+      <a class="line" data-link="https://t.me/aikomron" href="https://t.me/aikomron"><span data-t="support"></span><span class="go">›</span></a>
     </div>
   </section>
 </main>
 
-<nav class="brandly-nav">
-  <button data-tab="home" class="on"><i><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg></i><span id="n1"></span></button>
-  <button data-tab="invite"><i><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M19 8v8m-4-4h8"/></svg></i><span id="n2"></span></button>
-  <button class="big" data-tab="studio"><i><svg viewBox="0 0 24 24"><path d="m12 2 2.2 6.1L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-1.9zM19 2l1 2.5 2 1-2 1L19 9l-1-2.5-2-1 2-1z"/></svg></i><span id="n3"></span></button>
-  <button data-tab="res"><i><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M7 3h10M5 5h14m-7 6 4 2-4 2z"/></svg></i><span id="n4"></span></button>
-  <button data-tab="prof"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8"/></svg></i><span id="n5"></span></button>
-</nav>
-
 <script>
 const tg=window.Telegram&&Telegram.WebApp;
-if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#ffffff");tg.setBackgroundColor("#ffffff")}catch(e){}}
-const EDITOR="editor.html",SUPPORT="https://t.me/aikomron",CHANNEL="https://t.me/gapcutai",API="https://gapcut-ai.onrender.com";
-const $=id=>document.getElementById(id);
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#131110");tg.setBackgroundColor("#131110")}catch(e){}}
+const API="https://gapcut-ai.onrender.com",$=id=>document.getElementById(id);
 const T={
-ru:{newT:"Монтаж видео",newS:"Загрузите ролик — GAPCUT AI сделает профессиональный монтаж",photoT:"Создать фото",lastT:"Последнее",lastE:"Здесь появятся ваши ролики. Пока пусто.",lastB:"Создать ролик",resT:"Мои ролики",resE:"Пока у вас нет готовых роликов. Создайте первое видео.",resB:"Создать ролик",n1:"Главная",n2:"Пригласить",n3:"Студия",n4:"Результаты",n5:"Профиль",inviteT:"Пригласить друзей",inviteLead:"Поделитесь GAPCUT AI",inviteDesc:"Отправьте ссылку на наш Telegram-канал друзьям и знакомым.",inviteBtn:"Пригласить в Telegram",studioT:"Студия",studioNewT:"Новый ролик",studioNewS:"Загрузите видео — создадим готовый Reels",studioMoreT:"Ещё в студии",coverT:"Обложка",coverS:"Для Reels из ролика",scriptT:"AI Сценарист",scriptS:"Сценарии для Reels, TikTok и YouTube",profT:"Профиль",langL:"Язык",langV:"Русский",supL:"Поддержка",chL:"Официальный канал",aboutL:"О приложении",guest:"Гость",tgId:"Telegram ID",prem:"Premium"},
-tg:{newT:"Монтажи видео",newS:"Видео бор кунед — GAPCUT AI монтажи касбӣ мекунад",photoT:"Сохтани акс",lastT:"Охирин",lastE:"Дар ин ҷо видеоҳои шумо пайдо мешаванд. Ҳоло холӣ аст.",lastB:"Сохтани видео",resT:"Натиҷаҳо",resE:"Ҳоло видеои тайёр надоред. Видеои аввалини худро созед.",resB:"Сохтани видео",n1:"Асосӣ",n2:"Даъват",n3:"Студия",n4:"Натиҷаҳо",n5:"Профил",inviteT:"Дӯстатонро даъват кунед",inviteLead:"GAPCUT AI-ро мубодила кунед",inviteDesc:"Пайванди канали Telegram-и моро ба дӯстону шиносон фиристед.",inviteBtn:"Даъват тавассути Telegram",studioT:"Студия",studioNewT:"Видеои нав",studioNewS:"Видео бор кунед — Reels-и тайёр месозем",studioMoreT:"Ҳамчунин дар студия",coverT:"Обложка",coverS:"Барои Reels аз видео",scriptT:"AI Сценарист",scriptS:"Сенария барои Reels, TikTok ва YouTube",profT:"Профил",langL:"Забон",langV:"Тоҷикӣ",supL:"Дастгирӣ",chL:"Канали расмӣ",aboutL:"Дар бораи барнома",guest:"Меҳмон",tgId:"Telegram ID",prem:"Premium"}
+ru:{startT:"Один ролик из ваших кадров",startS:"Загрузите одно или несколько видео. ИИ уберёт лишнее, добавит субтитры и картинки.",startB:"Начать монтаж",styles:"Стили",stylesS:"Нажмите на стиль, чтобы начать с ним",jobs:"Мои ролики",empty:"Здесь появятся ваши готовые ролики.",outside:"Откройте приложение через Telegram-бота, чтобы увидеть свои ролики.",failed:"Не удалось загрузить список роликов.",more:"Ещё",cover:"Обложка",coverS:"Картинка для Reels и TikTok",script:"Сценарий",scriptS:"ИИ напишет текст для видео",channel:"Наш канал",support:"Поддержка",send:"В чат",sent:"Отправлено",save:"Скачать",wait:"Подождите…",err:"Ошибка",
+ st:{queued:"В очереди",transcribing:"Распознаём речь",transcribed:"Готовим монтаж",rendering:"Монтируем",done:"Готово",error:"Ошибка"}},
+tg:{startT:"Аз кадрҳои шумо як ролик",startS:"Як ё якчанд видео бор кунед. ИИ қисмҳои нодаркорро мебурад, субтитр ва суратҳо илова мекунад.",startB:"Оғози монтаж",styles:"Услубҳо",stylesS:"Услубро пахш кунед, то бо он оғоз кунед",jobs:"Видеоҳои ман",empty:"Видеоҳои тайёри шумо дар ин ҷо пайдо мешаванд.",outside:"Барои дидани видеоҳои худ барномаро аз боти Telegram кушоед.",failed:"Рӯйхати видеоҳо кушода нашуд.",more:"Боз",cover:"Муқова",coverS:"Сурат барои Reels ва TikTok",script:"Сенария",scriptS:"ИИ барои видео матн менависад",channel:"Канали мо",support:"Дастгирӣ",send:"Ба чат",sent:"Фиристода шуд",save:"Боргирӣ",wait:"Интизор шавед…",err:"Хато",
+ st:{queued:"Дар навбат",transcribing:"Сухан шинохта мешавад",transcribed:"Монтаж омода мешавад",rendering:"Монтаж мешавад",done:"Тайёр",error:"Хато"}}
 };
-const user=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user)||null;
-let L=(user&&user.language_code==="tg")?"tg":"ru";
+let L="tg";
 try{const s=localStorage.getItem("gc_ui");if(s==="ru"||s==="tg")L=s}catch(e){}
-function avatar(el,name){el.style.backgroundImage="";el.textContent=(name[0]||"G").toUpperCase();
-  if(user&&user.photo_url){const im=new Image();im.onload=()=>{el.textContent="";el.style.backgroundImage="url('"+user.photo_url+"')"};im.src=user.photo_url}}
 function render(){
-  const t=T[L];document.documentElement.lang=L;
-  const full=user?[user.first_name,user.last_name].filter(Boolean).join(" "):"";
-  const name=full||t.guest;
-  ["newT","newS","photoT","lastT","lastE","lastB","resT","resE","resB","n1","n2","n3","n4","n5","inviteT","inviteLead","inviteDesc","inviteBtn","studioT","studioNewT","studioNewS","studioMoreT","coverT","coverS","scriptT","scriptS","profT","langL","langV","supL","chL","aboutL"].forEach(k=>$(k).textContent=t[k]);
-  $("uname").textContent=name;$("uhandle").textContent=user&&user.username?"@"+user.username:"";
-  $("inviteProfileT").textContent=L==="tg"?"Дӯстро даъват кунед":"Пригласить друга";
-  $("inviteProfileS").textContent=L==="tg"?"Пайванди GAPCUT AI-ро фиристед":"Поделитесь ссылкой на GAPCUT AI";
-  $("balanceLabel").textContent=L==="tg"?"Баланси шумо":"Ваш баланс";
-  $("topupBtn").textContent=L==="tg"?"Пур кардани баланс":"Пополнить баланс";
-  $("themeLabel").textContent=L==="tg"?"Мавзӯъ":"Тема";
-  $("loginLabel").textContent=L==="tg"?"Вуруд ва огоҳиномаҳо":"Вход и уведомления";
-  const tags=[];if(user&&user.id)tags.push(t.tgId+": "+user.id);if(user&&user.is_premium)tags.push("⭐ "+t.prem);
-  $("tags").innerHTML="";tags.forEach(x=>{const s=document.createElement("span");s.className="tag";s.textContent=x;$("tags").appendChild(s)});
-  avatar($("av"),name);
-  $("supA").href=SUPPORT;$("chA").href=CHANNEL;$("telegramA").href="https://t.me/"+(user&&user.username?user.username:"aikomron");
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T[L][e.dataset.t]);
+  document.querySelectorAll("[data-lang]").forEach(b=>{b.classList.toggle("on",b.dataset.lang===L);b.setAttribute("aria-pressed",b.dataset.lang===L)});
+  const strip=$("styles");strip.textContent="";
+  GAPCUT_STYLES.forEach(s=>{
+    const card=document.createElement("button");card.type="button";card.className="style-card";
+    const media=document.createElement("span");media.className="style-media";
+    const video=document.createElement("video");video.muted=video.loop=video.playsInline=true;video.preload="none";
+    video.setAttribute("muted","");video.setAttribute("playsinline","");
+    video.poster="assets/styles/"+s.id+".webp";video.src="assets/styles/"+s.id+".mp4";
+    const name=document.createElement("b");name.textContent=s.name[L];
+    media.append(video);card.append(media,name);strip.append(card);
+    card.onclick=()=>{try{localStorage.setItem("gapcut_style",s.id)}catch(e){}location.href="editor.html"};
+    if(seen)seen.observe(video);
+  });
+  loadJobs();
 }
-const invite=()=>{const share="https://t.me/share/url?url="+encodeURIComponent(CHANNEL)+"&text="+encodeURIComponent(L==="tg"?"Ба канали расмии GAPCUT AI ҳамроҳ шав!":"Подписывайся на официальный канал GAPCUT AI!");if(tg&&tg.openTelegramLink)tg.openTelegramLink(share);else window.open(share,"_blank","noopener")};
-const go=()=>{location.href=EDITOR};
-const setTheme=mode=>{document.body.classList.toggle("light",mode==="light");$("themeValue").textContent=mode==="light"?"Светлая":"Тёмная";$("themeBtn").textContent=mode==="light"?"☾":"☼";try{localStorage.setItem("gc_theme",mode)}catch(e){}};
-let theme="dark";try{theme=localStorage.getItem("gc_theme")||"dark"}catch(e){}setTheme(theme);
-$("themeBtn").onclick=()=>setTheme(document.body.classList.contains("light")?"dark":"light");$("themeRow").onclick=()=>setTheme(document.body.classList.contains("light")?"dark":"light");
-$("noticeBtn").onclick=()=>{if(tg&&tg.showAlert)tg.showAlert(L==="tg"?"Ҳоло огоҳинома нест.":"Уведомлений пока нет.")};
-$("tokenBtn").onclick=()=>{if(tg&&tg.openTelegramLink)tg.openTelegramLink(SUPPORT)};
-$("topupBtn").onclick=()=>{if(tg&&tg.openTelegramLink)tg.openTelegramLink(SUPPORT);else window.open(SUPPORT,"_blank","noopener")};
-$("inviteProfileBtn").onclick=invite;
-$("inviteBtn").onclick=invite;$("studioNewBtn").onclick=go;$("inviteLink").textContent=CHANNEL;
-$("inviteProfileT").textContent=L==="tg"?"Дӯстро даъват кунед":"Пригласить друга";$("inviteProfileS").textContent=L==="tg"?"Пайванди GAPCUT AI-ро фиристед":"Поделитесь ссылкой на GAPCUT AI";$("balanceLabel").textContent=L==="tg"?"Баланси шумо":"Ваш баланс";$("balanceValue").textContent="0";$("topupBtn").textContent=L==="tg"?"Пур кардани баланс":"Пополнить баланс";$("themeLabel").textContent=L==="tg"?"Мавзӯъ":"Тема";$("loginLabel").textContent=L==="tg"?"Вуруд ва огоҳиномаҳо":"Вход и уведомления";
-document.querySelectorAll("[data-go]").forEach(b=>b.onclick=go);$("newBtn").onclick=go;
-document.querySelectorAll("nav [data-tab]").forEach(b=>b.onclick=()=>{
-  document.querySelectorAll("nav [data-tab]").forEach(x=>x.classList.toggle("on",x===b));
-  document.querySelectorAll(".tab").forEach(s=>s.classList.toggle("on",s.id==="t-"+b.dataset.tab));
-  window.scrollTo(0,0);
-  if(b.dataset.tab==="res")loadJobs();
-});
-$("langRow").onclick=()=>{L=L==="ru"?"tg":"ru";try{localStorage.setItem("gc_ui",L)}catch(e){}render()};
+const seen="IntersectionObserver" in window?new IntersectionObserver(list=>list.forEach(x=>{
+  if(x.isIntersecting)x.target.play().catch(()=>{});else x.target.pause();
+}),{threshold:.5}):null;
+let round=0,timer=0;
 async function loadJobs(){
-  const list=$("jobList"),empty=$("resEmpty");
-  list.innerHTML="";
-  empty.style.display="none";
-  if(!tg||!tg.initData){empty.style.display="block";$("resE").textContent="Откройте Mini App через Telegram, чтобы увидеть ваши ролики.";return;}
+  const mine=++round,note=$("jobsNote"),box=$("jobs"),t=T[L];clearTimeout(timer);
+  if(!tg||!tg.initData){box.textContent="";note.textContent=t.outside;return}
   try{
-    const response=await fetch(API+"/api/jobs",{headers:{"X-Init-Data":tg.initData}});
-    if(!response.ok)throw new Error("Не удалось загрузить список роликов.");
-    const data=await response.json();
-    const jobs=Array.isArray(data.jobs)?data.jobs:[];
-    if(!jobs.length){empty.style.display="block";return;}
-    const labels={queued:"⏳ В очереди",transcribing:"🎧 Распознавание речи",transcribed:"✍️ Текст готов",rendering:"🎬 Монтаж",done:"✅ Готово",error:"❌ Ошибка"};
-    jobs.forEach(job=>{
-      const card=document.createElement("div");card.className="job-card";
-      const head=document.createElement("div");head.className="job-head";
-      const name=document.createElement("b");name.textContent=job.filename||"Видео GAPCUT AI";
-      const status=document.createElement("span");status.textContent=labels[job.status]||job.status;
-      head.append(name,status);card.append(head);
-      const meta=document.createElement("div");meta.className="job-meta";
-      meta.textContent=(job.stage||"")+(job.progress!=null?" · "+job.progress+"%":"");
-      card.append(meta);
-      if(job.error){const err=document.createElement("div");err.className="job-meta";err.textContent=job.error;card.append(err);}
-      if(job.status==="done"){
-        const actions=document.createElement("div");actions.className="job-actions";
-        const button=(label,done,action)=>{
-          const btn=document.createElement("button");btn.textContent=label;
-          btn.onclick=async()=>{
-            btn.disabled=true;btn.textContent="⏳";
-            try{await action();btn.textContent=done;}
-            catch(err){btn.textContent=label;alert(err.message||"Ошибка");}
-            finally{btn.disabled=false;}
-          };
-          actions.append(btn);
-        };
-        button("📩 Ба чат","✅ Фиристода шуд",()=>GapcutDelivery.sendToChat(API,job.job_id));
-        button("⬇️ Скачать","⬇️ Скачать",()=>GapcutDelivery.download(API,job.job_id));
-        card.append(actions);
-      }
-      list.append(card);
-    });
-  }catch(error){
-    empty.style.display="block";
-    $("resE").textContent=error.message||"Ошибка загрузки роликов.";
-  }
+    const r=await fetch(API+"/api/jobs",{headers:{"X-Init-Data":tg.initData}});
+    if(!r.ok)throw 0;
+    const jobs=(await r.json()).jobs||[];
+    if(mine!==round)return;
+    box.textContent="";note.textContent=jobs.length?"":t.empty;
+    jobs.forEach(job=>box.append(jobCard(job,t)));
+    if(jobs.some(j=>["queued","transcribing","transcribed","rendering"].includes(j.status)))timer=setTimeout(loadJobs,6000);
+  }catch(e){if(mine===round)note.textContent=t.failed}
 }
+function jobCard(job,t){
+  const card=document.createElement("div"),name=document.createElement("b"),state=document.createElement("small");
+  card.className="job";name.textContent=job.filename||"Видео";
+  state.textContent=(t.st[job.status]||job.status)+(job.status==="done"||job.status==="error"?"":" · "+(job.progress||0)+"%");
+  card.append(name,state);
+  if(job.status==="error"&&job.error){state.textContent+=": "+job.error;state.className="bad"}
+  if(job.status==="done"){
+    const pair=document.createElement("div");pair.className="pair";
+    const add=(label,after,soft,action)=>{
+      const b=document.createElement("button");b.type="button";b.className="btn"+(soft?" soft":"");b.textContent=label;
+      b.onclick=async()=>{b.disabled=true;b.textContent=t.wait;
+        try{await action();b.textContent=after}catch(e){b.textContent=label;alert(e.message||t.err)}finally{b.disabled=false}};
+      pair.append(b);
+    };
+    add(t.send,t.sent,false,()=>GapcutDelivery.sendToChat(API,job.job_id));
+    add(t.save,t.save,true,()=>GapcutDelivery.download(API,job.job_id));
+    card.append(pair);
+  }
+  return card;
+}
+document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{L=b.dataset.lang;try{localStorage.setItem("gc_ui",L)}catch(e){}render()});
+document.querySelectorAll("[data-link]").forEach(a=>a.onclick=e=>{if(tg&&tg.initData&&tg.openTelegramLink){e.preventDefault();tg.openTelegramLink(a.dataset.link)}});
 render();
 </script>
 </body>

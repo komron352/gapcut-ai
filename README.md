@@ -1,4 +1,4 @@
-# GAPCUT AI
+# OSONI МОНТАЖ
 
 Telegram bot and Mini App for AI-assisted video editing and Reels covers.
 
@@ -25,7 +25,7 @@ Do not put the API token in the frontend, GitHub source, or Telegram Mini App.
 2. Create a Workers AI API token and copy the Account ID.
 3. In Render → `gapcut-ai` → Environment, add the two required variables.
 4. Save changes and redeploy the backend service.
-5. Open GAPCUT AI in Telegram and test the cover generator with one photo and a short headline.
+5. Open OSONI МОНТАЖ in Telegram and test the cover generator with one photo and a short headline.
 
 ### Free usage
 
@@ -50,6 +50,19 @@ Environment variables:
 
 Bundled in `assets/neon`: Inter font (SIL OFL, see `Inter-OFL.txt`) and Google's MediaPipe
 `selfie_segmenter.tflite` (Apache 2.0).
+
+## Several takes
+
+`POST /api/jobs` accepts up to 10 `file` fields (200 MB and 3 minutes together). `assemble.py` decides which
+phrases stay and in which order: the LLM removes repeated takes, false starts and off-topic talk; without an
+LLM, simple rules remove repeated lines. The result is at most 60 seconds.
+
+## Speech recognition
+
+- `ELEVENLABS_API_KEY` (optional, paid): ElevenLabs Scribe is used first, Groq Whisper is the fallback.
+- `GROQ_API_KEY`: Whisper. Tajik is recognised twice and the better result is used.
+- When no `LLM_*` variable is set, the Groq key also provides the LLM (`GROQ_CHAT_MODEL`, default
+  `openai/gpt-oss-120b`).
 
 ## Style gallery
 
