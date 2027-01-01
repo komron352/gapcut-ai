@@ -1,0 +1,53 @@
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+// -Pemulator: x86_64 and no models inside (copy vendor/assets/models to files/models yourself), for slow emulators.
+def emulator = project.hasProperty("emulator")
+
+android {
+    namespace "tj.jarvis"
+    compileSdk 35
+    defaultConfig {
+        applicationId "tj.jarvis"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        ndk { abiFilters(emulator ? "x86_64" : "arm64-v8a") }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    if (!emulator) sourceSets.main.assets.srcDirs += ["../vendor/assets"]
+    androidResources { noCompress "onnx", "bin" }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    // -PkeyFile=... -PkeyPassword=... signs the release. Updates install only when the same key is used.
+    if (project.hasProperty("keyFile")) {
+        signingConfigs {
+            phone {
+                storeFile file(project.property("keyFile"))
+                storePassword project.property("keyPassword").toString()
+                keyAlias "jarvis"
+                keyPassword project.property("keyPassword").toString()
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.phone
+    }
+    lint { checkReleaseBuilds false }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.12"
+        buildPython "python3.12"
+        extractPackages "openjarvis", "certifi"
+    }
+    sourceSets { getByName("main") { srcDir "../vendor/python" } }
+}
+
+dependencies {
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.22.0"
+}

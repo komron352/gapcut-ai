@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ҷарвис</title>
+<style>
+:root { --ground:#1B0C11; --raised:#2C151C; --line:#4A2630; --cream:#F7EBDA; --muted:#C4A79F; --saffron:#F2A541; --pomegranate:#D0324B; --level:0; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; margin:0; }
+body { background:var(--ground); color:var(--cream); font:17px/1.5 Roboto, system-ui, sans-serif; display:flex; flex-direction:column; overflow:hidden; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--saffron); outline-offset:2px; }
+header { display:flex; align-items:center; justify-content:space-between; padding:10px 8px 6px 20px; }
+h1 { font-size:22px; font-weight:700; margin:0; letter-spacing:-.01em; }
+.icon { width:48px; height:48px; display:grid; place-items:center; border-radius:50%; color:var(--muted); }
+.icon svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+header div { display:flex; }
+#chat { flex:1; min-height:0; overflow-y:auto; padding:8px 20px 12px; display:flex; flex-direction:column; gap:14px; }
+#chat > :first-child { margin-top:auto; }
+.me { align-self:flex-end; max-width:84%; background:var(--raised); border-radius:18px 18px 4px 18px; padding:9px 15px; overflow-wrap:anywhere; white-space:pre-wrap; }
+.it { max-width:94%; font-size:19px; overflow-wrap:anywhere; white-space:pre-wrap; text-align:left; align-self:flex-start; }
+.did { display:block; font-size:14px; color:var(--saffron); margin-bottom:2px; }
+.bad { color:#FF9C9C; font-size:16px; }
+#start p { margin:0 0 14px; font-size:26px; line-height:1.25; font-weight:700; max-width:13em; }
+#start button { display:block; width:100%; text-align:left; padding:13px 0; border-top:1px solid var(--line); color:var(--muted); }
+footer { padding:4px 16px 14px; }
+#status { text-align:center; color:var(--muted); font-size:15px; min-height:23px; margin:0; }
+#mic { display:block; margin:0 auto 6px; width:148px; height:148px; border-radius:50%; }
+#mic svg { width:100%; height:100%; overflow:visible; }
+#petals { transform-origin:0 0; transition:transform .12s linear; transform:scale(calc(1 + var(--level) * .28)); }
+#spin { transform-origin:0 0; }
+.p1 { fill:var(--saffron); } .p2 { fill:var(--pomegranate); }
+#core { fill:var(--cream); }
+#glyph { fill:none; stroke:var(--ground); stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; }
+.thinking #spin, .recognizing #spin { animation:turn 3.2s linear infinite; }
+.speaking #petals { animation:breathe .9s ease-in-out infinite alternate; }
+.idle .p1, .idle .p2 { opacity:.82; }
+@keyframes turn { to { transform:rotate(360deg); } }
+@keyframes breathe { from { transform:scale(.94); } to { transform:scale(1.1); } }
+@media (prefers-reduced-motion:reduce) { .thinking #spin, .recognizing #spin, .speaking #petals { animation-duration:12s; } }
+form { display:flex; gap:8px; }
+input, select { width:100%; font:inherit; color:var(--cream); background:var(--raised); border:1px solid var(--line); border-radius:14px; padding:12px 15px; min-height:50px; }
+input::placeholder { color:var(--muted); opacity:1; }
+#send { flex:none; width:50px; height:50px; border-radius:14px; background:var(--saffron); color:var(--ground); display:grid; place-items:center; }
+#send svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.typing #mic, .typing #status { display:none; }
+#settings { position:fixed; inset:0; background:var(--ground); padding:10px 20px 24px; overflow-y:auto; display:none; }
+#settings.open { display:block; }
+#settings header { padding:0 0 10px; margin-right:-12px; }
+h2 { margin:0; font-size:22px; }
+#settings label { display:block; margin:18px 0 6px; font-weight:600; }
+#settings p { margin:6px 0 0; color:var(--muted); font-size:15px; }
+.link { color:var(--saffron); text-decoration:underline; text-underline-offset:3px; padding:8px 0; text-align:left; }
+.check { display:flex !important; align-items:center; gap:12px; }
+.check input { width:24px; min-height:24px; accent-color:var(--saffron); flex:none; }
+.save { width:100%; min-height:52px; margin-top:24px; border-radius:14px; background:var(--saffron); color:var(--ground); font-weight:700; }
+.wipe { width:100%; min-height:48px; margin-top:10px; color:#FF9C9C; }
+</style>
+</head>
+<body class="idle">
+<header>
+  <h1>Ҷарвис</h1>
+  <button class="icon" id="gear" aria-label="Танзимот"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+</header>
+<main id="chat" aria-live="polite"></main>
+<footer>
+  <button id="mic" aria-label="Гап задан">
+    <svg viewBox="-74 -74 148 148"><g id="petals"><g id="spin"></g></g><circle id="core" r="25"/><path id="glyph"/></svg>
+  </button>
+  <p id="status" role="status"></p>
+  <form id="form">
+    <input id="text" placeholder="Ё ин ҷо нависед" aria-label="Савол" autocomplete="off" enterkeyhint="send">
+    <button id="send" aria-label="Фиристодан"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </form>
+</footer>
+<section id="settings" aria-label="Танзимот">
+  <header><h2>Танзимот</h2><button class="icon" id="close" aria-label="Пӯшидан"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <label for="provider">Хидмати AI</label>
+  <select id="provider"><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select>
+  <label for="key">Калиди API</label>
+  <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="link" id="getkey">Гирифтани калиди ройгон</button>
+  <p>Калид танҳо дар ҳамин телефон нигоҳ дошта мешавад. Матни саволҳо ба хидмати интихобшуда меравад, овози шумо аз телефон намебарояд.</p>
+  <label for="model">Модел</label>
+  <input id="model" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p>Холӣ монед, то модели муқаррарӣ кор кунад.</p>
+  <label class="check"><input id="voice" type="checkbox">Ҷавобҳоро бо овоз хонад</label>
+  <button class="save" id="save">Нигоҳ доштан</button>
+  <button class="wipe" id="wipe">Тоза кардани суҳбат</button>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const STATUS = { idle: "Пахш кунеду гап занед", listening: "Гӯш мекунам…", recognizing: "Мефаҳмам…", thinking: "Фикр мекунам…", speaking: "Барои қатъ кардан пахш кунед" };
+const DID = { web_search: "Дар интернет ҷуст", set_alarm: "Зангдорро гузошт", set_timer: "Вақтсанҷро гузошт", open_app: "Барномаро кушод", dial: "Рақамро омода кард", write_sms: "Паёмро навишт", open_url: "Саҳифаро кушод", open_map: "Харитаро кушод", flashlight: "Чароғ", battery: "Батареяро дид", calculator: "Ҳисоб кард" };
+const SITES = { groq: ["https://console.groq.com/keys", "openai/gpt-oss-120b"], openrouter: ["https://openrouter.ai/settings/keys", "google/gemma-4-31b-it:free"] };
+const SAMPLES = ["Имрӯз дар Тоҷикистон чӣ хабар?", "Маро соати ҳафти саҳар бедор кун", "Ба ман як латифа гӯй"];
+const MIC = "M0 -12a5 5 0 0 1 5 5v5a5 5 0 0 1 -10 0v-5a5 5 0 0 1 5 -5zM-10 -2a10 10 0 0 0 20 0M0 8v5", STOP = "M-6 -6h12v12h-12z";
+let state = "idle", history = [], turn = 0, settings = {};
+try { history = JSON.parse(localStorage.history || "[]"); } catch (e) { }
+
+$("spin").innerHTML = [...Array(16)].map((_, i) => `<path class="p${i % 2 + 1}" transform="rotate(${i * 22.5})" d="${i % 2 ? "M0 -28C-9 -37 -8 -46 0 -54C8 -46 9 -37 0 -28Z" : "M0 -28C-12 -42 -11 -56 0 -66C11 -56 12 -42 0 -28Z"}"/>`).join("");
+
+function setState(next) {
+  state = next;
+  document.body.classList.remove(...Object.keys(STATUS));
+  document.body.classList.add(next);
+  document.body.style.setProperty("--level", 0);
+  $("status").textContent = STATUS[next];
+  $("glyph").setAttribute("d", next === "idle" ? MIC : STOP);
+  $("mic").setAttribute("aria-label", next === "idle" ? "Гап задан" : "Қатъ кардан");
+}
+function add(kind, text, did) {
+  $("start")?.remove();
+  const box = document.createElement(kind === "it" ? "button" : "div");
+  box.className = kind;
+  if (did) { const s = document.createElement("span"); s.className = "did"; s.textContent = did; box.append(s); }
+  box.append(text);
+  if (kind === "it") box.onclick = () => { setState("speaking"); Android.speak(text); };
+  $("chat").append(box);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+const done = tools => [...new Set(tools || [])].map(t => DID[t]).filter(Boolean).join(" · ");
+function welcome() {
+  const box = document.createElement("div");
+  box.id = "start";
+  box.innerHTML = "<p></p>";
+  const ready = !!settings.key;
+  box.firstChild.textContent = ready ? "Салом! Чӣ ёрӣ расонам?" : "Салом! Барои оғоз калиди ройгони AI лозим аст.";
+  for (const s of ready ? SAMPLES : ["Гузоштани калид"]) {
+    const b = document.createElement("button");
+    b.textContent = s;
+    b.onclick = () => ready ? ask(s) : openSettings();
+    box.append(b);
+  }
+  $("chat").replaceChildren(box);
+}
+function draw() {
+  welcome();
+  for (const m of history) add(m.role === "user" ? "me" : "it", m.text, done(m.tools));
+}
+function save() { history = history.slice(-60); localStorage.history = JSON.stringify(history); }
+function ask(text) {
+  text = text.trim();
+  if (!text) return setState("idle");
+  Android.stopSpeaking();
+  add("me", text);
+  setState("thinking");
+  Android.ask(++turn, text, JSON.stringify(history.slice(-12).map(m => ({ role: m.role, text: m.text }))));
+  history.push({ role: "user", text });
+  save();
+}
+const J = {
+  on(event, data) {
+    if (event === "state") {
+      if (data !== "idle" || state === "speaking") setState(data);
+    } else if (event === "level") {
+      if (state === "listening") document.body.style.setProperty("--level", data);
+    } else if (event === "heard") {
+      if (state !== "listening" && state !== "recognizing") return;
+      if (data) ask(data);
+      else { setState("idle"); $("status").textContent = "Нашунидам. Бори дигар гӯед"; }
+    } else if (event === "error") {
+      setState("idle");
+      add("bad", data);
+    } else if (event === "reply") {
+      const { id, data: r } = JSON.parse(data);
+      if (id !== turn) return;
+      if (r.error) {
+        history.pop();
+        save();
+        setState("idle");
+        add("bad", r.error);
+        if (r.settings) openSettings();
+        return;
+      }
+      history.push({ role: "assistant", text: r.text, tools: r.tools });
+      save();
+      add("it", r.text, done(r.tools));
+      if (settings.voice === false) setState("idle");
+      else { $("status").textContent = "Овозро омода мекунам…"; Android.speak(r.text); }
+    }
+  }
+};
+$("mic").onclick = () => {
+  if (state === "idle") { setState("listening"); $("status").textContent = "Як лаҳза…"; Android.listen(); }
+  else if (state === "listening") Android.stopListening();
+  else if (state === "recognizing") setState("idle");
+  else if (state === "thinking") {
+    turn++;
+    if (history.at(-1)?.role === "user") { history.pop(); save(); }
+    Android.stopSpeaking();
+    setState("idle");
+  } else { Android.stopSpeaking(); setState("idle"); }
+};
+$("form").onsubmit = e => {
+  e.preventDefault();
+  if (state === "thinking" || state === "listening" || state === "recognizing") return;
+  const text = $("text").value;
+  $("text").value = "";
+  $("text").blur();
+  if (text.trim()) ask(text);
+};
+$("text").onfocus = () => document.body.classList.add("typing");
+$("text").onblur = () => document.body.classList.remove("typing");
+function openSettings() {
+  $("provider").value = settings.provider || "groq";
+  $("key").value = settings.key || "";
+  $("model").value = settings.model || "";
+  $("model").placeholder = SITES[$("provider").value][1];
+  $("voice").checked = settings.voice !== false;
+  $("settings").classList.add("open");
+}
+$("gear").onclick = openSettings;
+$("close").onclick = () => $("settings").classList.remove("open");
+$("provider").onchange = () => { $("key").value = ""; $("model").value = ""; $("model").placeholder = SITES[$("provider").value][1]; };
+$("getkey").onclick = () => Android.openLink(SITES[$("provider").value][0]);
+$("save").onclick = () => {
+  settings = { provider: $("provider").value, key: $("key").value.trim(), model: $("model").value.trim(), voice: $("voice").checked };
+  Android.saveSettings(JSON.stringify(settings));
+  $("settings").classList.remove("open");
+  if (!history.length) welcome();
+};
+$("wipe").onclick = () => {
+  if ($("wipe").dataset.sure) { turn++; history = []; save(); Android.stopSpeaking(); setState("idle"); welcome(); $("settings").classList.remove("open"); }
+  $("wipe").dataset.sure = $("wipe").dataset.sure ? "" : "1";
+  $("wipe").textContent = $("wipe").dataset.sure ? "Бори дигар пахш кунед: ҳама паёмҳо нест мешаванд" : "Тоза кардани суҳбат";
+};
+settings = JSON.parse(Android.settings());
+setState("idle");
+draw();
+</script>
+</body>
+</html>

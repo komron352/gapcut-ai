@@ -1,0 +1,8 @@
+Jarvis for Android contains:
+
+OpenJarvis (agent, engine and tools) - https://github.com/open-jarvis/OpenJarvis - Apache License 2.0
+  Changes: parts for computers and servers are left out; see prepare.sh.
+Tajik Parakeet TDT 110M v1.1 by Peacockery (speech to text) - CC BY 4.0 - see ASR_NOTICE.txt
+Meta MMS text to speech, Tajik (facebook/mms-tts-tgk, ONNX by willwade) - CC BY-NC 4.0: NOT for commercial use
+  Changes: weights stored as float16.
+ONNX Runtime (MIT), Chaquopy (MIT), Python (PSF), HTTPX and its dependencies (BSD / MIT / MPL 2.0)
