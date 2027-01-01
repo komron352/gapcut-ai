@@ -1,5 +1,5 @@
 """
-GAPCUT AI 3.0.0 - backend + Telegram bot.
+OSONI МОНТАЖ 3.0.0 - backend + Telegram bot.
 
 Stage 1 (backend only). web/index.html is NOT changed by this file.
 
@@ -49,6 +49,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlparse
 
 import httpx
+import assemble
 from multi_agent import run_multi_agent_pipeline
 import uvicorn
 from dotenv import load_dotenv
@@ -59,6 +60,8 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     Update,
+    BotCommand,
+    MenuButtonWebApp,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -115,11 +118,21 @@ ALLOWED_ORIGINS = [
 GROQ_MODEL = "whisper-large-v3-turbo"
 GROQ_MODEL_BEST = os.getenv("GROQ_MODEL_BEST", "whisper-large-v3").strip()
 GROQ_URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+# Optional paid recogniser. It is used first when the key is set; Groq stays the fallback.
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "").strip()
+ELEVENLABS_STT_MODELS = [
+    m.strip() for m in os.getenv("ELEVENLABS_STT_MODEL", "scribe_v3,scribe_v2").split(",") if m.strip()
+]
+ELEVENLABS_STT_URL = "https://api.elevenlabs.io/v1/speech-to-text"
 
 # Render Free: conservative limits.
 MAX_INPUT_SIZE = 100 * 1024 * 1024
 MAX_OUTPUT_SIZE = 150 * 1024 * 1024
 MAX_DURATION = 60
+# Several takes may be longer together: the AI keeps at most MAX_DURATION of them.
+MAX_CLIPS = 10
+MAX_TAKES_SIZE = 200 * 1024 * 1024
+MAX_TAKES_DURATION = 180
 UPLOAD_CHUNK_SIZE = 256 * 1024
 GROQ_MAX_AUDIO_SIZE = 24 * 1024 * 1024
 
@@ -154,6 +167,10 @@ KEYWORDS_LLM = os.getenv("KEYWORDS_LLM", "1").strip() != "0"
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "").strip().rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "").strip()
 LLM_MODEL = os.getenv("LLM_MODEL", os.getenv("KEYWORD_MODEL", "auto")).strip() or "auto"
+if not LLM_BASE_URL and not LLM_API_KEY and GROQ_API_KEY:
+    # No own gateway: the Groq key that already recognises speech also gives an LLM.
+    LLM_BASE_URL, LLM_API_KEY = "https://api.groq.com/openai/v1", GROQ_API_KEY
+    LLM_MODEL = os.getenv("GROQ_CHAT_MODEL", "openai/gpt-oss-120b").strip()
 LLM_CHAT_URL = f"{LLM_BASE_URL}/chat/completions" if LLM_BASE_URL else ""
 FFMPEG_PRESET = os.getenv("FFMPEG_PRESET", "ultrafast").strip() or "ultrafast"
 # Output size of the Neon Glass style. Use 960 on a very small server.
@@ -175,6 +192,9 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
 logger = logging.getLogger("gapcut-ai")
+
+BRAND = "OSONI МОНТАЖ"
+VIDEO_FILE_NAME = "OSONI_MONTAGE.mp4"
 
 if not BOT_TOKEN:
     raise RuntimeError("BOT_TOKEN не указан в Environment Variables.")
@@ -293,7 +313,7 @@ async def renderster_auto_edit(input_path, output_path, video_format="9:16", sty
         raise UserError("Вақти интизории Renderster ба охир расид.", 504)
 
 
-async def renderster_learn_style(input_path, style_name="GAPCUT AI Reference"):
+async def renderster_learn_style(input_path, style_name="OSONI МОНТАЖ Reference"):
     """Learn an edit style from an uploaded reference video (costs Renderster credits)."""
     if not RENDERSTER_API_KEY:
         raise UserError("RENDERSTER_API_KEY дар сервер танзим нашудааст.", 503)
@@ -341,81 +361,57 @@ async def renderster_learn_style(input_path, style_name="GAPCUT AI Reference"):
 # =========================================================
 
 def main_keyboard():
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="🎬 Монтаж кардани видео",
-                    web_app=WebAppInfo(url=MINI_APP_URL),
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    text="💳 Баланс ва тарифҳо",
-                    callback_data="balance_tariffs",
-                ),
-                InlineKeyboardButton(
-                    text="👤 Дастгирӣ",
-                    url=SUPPORT_URL,
-                ),
-            ],
-        ]
-    )
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎬 Начать монтаж", web_app=WebAppInfo(url=MINI_APP_URL))],
+        [InlineKeyboardButton(text="💬 Поддержка", url=SUPPORT_URL)],
+    ])
+
+
+async def setup_bot_menu():
+    """The button next to the message field opens the Mini App; the command list stays short."""
+    try:
+        await bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text="Монтаж", web_app=WebAppInfo(url=MINI_APP_URL))
+        )
+        await bot.set_my_commands([
+            BotCommand(command="start", description="Начать монтаж"),
+            BotCommand(command="help", description="Как это работает"),
+        ])
+    except Exception:
+        logger.exception("Could not set the bot menu")
 
 
 @dp.message(CommandStart())
 async def start_handler(message: Message):
-    text = (
-        "🎬 <b>GAPCUT AI</b>\n\n"
-        "Автоматические субтитры для ваших видео.\n\n"
-        "✨ Распознавание речи: таджикский, русский и смешанная речь\n"
-        "🎨 5 стилей субтитров\n"
-        "📱 Форматы Reels, TikTok и YouTube\n\n"
-        "📦 Максимальный размер: 100 MB\n"
-        "⏱ Максимальная длительность: 60 секунд\n\n"
-        "Нажмите «Начать монтаж», чтобы начать."
-    )
-    await message.answer(text, reply_markup=main_keyboard())
-
-
-@dp.message(Command("help"))
-async def help_handler(message: Message):
-    text = (
-        "ℹ️ <b>GAPCUT AI — Помощь</b>\n\n"
-        "1. Нажмите «Монтаж».\n"
-        "2. Выберите видео.\n"
-        "3. Выберите язык, стиль и формат.\n"
-        "4. Запустите обработку.\n\n"
-        "📦 Максимальный размер: 100 MB\n"
-        "⏱ Максимальная длительность: 60 секунд\n\n"
-        f"💬 Поддержка: {SUPPORT_URL}\n"
-        f"📢 Канал: {CHANNEL_URL}"
-    )
-    await message.answer(text, reply_markup=main_keyboard())
-
-
-@dp.message(F.video | F.document)
-async def video_handler(message: Message):
-    media = message.video or message.document
-
-    if message.document:
-        mime = message.document.mime_type or ""
-        if not mime.startswith("video/"):
-            await message.answer("Пожалуйста, отправьте видеофайл.")
-            return
-
-    if media.file_size and media.file_size > MAX_INPUT_SIZE:
-        await message.answer("Размер видео не должен превышать 100 MB.")
-        return
-
     await message.answer(
-        "✅ Видео получено.\n\n"
-        "Откройте Mini App, чтобы выбрать язык, стиль субтитров "
-        "и запустить обработку.",
+        f"🎬 <b>{BRAND}</b>\n\n"
+        "Загрузите один или несколько кадров — ИИ соберёт готовый ролик: "
+        "вырежет лишнее, добавит субтитры и картинки.\n\n"
+        "Языки: таджикский и русский\n"
+        f"Готовый ролик — до {MAX_DURATION} секунд",
         reply_markup=main_keyboard(),
     )
 
 
+@dp.message(Command("help"))
+async def help_handler(message: Message):
+    await message.answer(
+        "<b>Как это работает</b>\n\n"
+        f"1. Выберите видео — одно или до {MAX_CLIPS} сразу.\n"
+        "2. Выберите стиль.\n"
+        "3. Нажмите «Начать монтаж». Готовый ролик придёт в этот чат.\n\n"
+        f"Одно видео: до {MAX_DURATION} секунд и 100 МБ.\n"
+        f"Несколько кадров: до {MAX_TAKES_DURATION // 60} минут и 200 МБ вместе.",
+        reply_markup=main_keyboard(),
+    )
+
+
+@dp.message(F.video | F.document)
+async def video_handler(message: Message):
+    await message.answer(
+        "Видео загружаются в приложении: нажмите кнопку и выберите один или несколько кадров.",
+        reply_markup=main_keyboard(),
+    )
 
 
 @dp.callback_query(F.data == "balance_tariffs")
@@ -748,7 +744,7 @@ async def extract_audio(video_path, audio_path, work_dir):
             "-ac", "1",
             "-ar", "16000",
             "-b:a", "48k",
-            "-t", str(MAX_DURATION),
+            "-t", str(MAX_TAKES_DURATION),
             "-c:a", "libmp3lame",
             str(audio_path),
         ],
@@ -770,7 +766,7 @@ async def groq_transcribe(client, audio_path, language, prompt, model=None):
         "temperature": "0",
         "timestamp_granularities[]": ["word", "segment"],
     }
-    if language and language != "tg":
+    if language:
         data["language"] = language
     if prompt:
         # Groq Whisper accepts at most 896 prompt characters.
@@ -996,7 +992,7 @@ def script_score(parsed):
     # Mixed mode compares two Whisper transcripts for the same time chunk.
     # Reward native Tajik letters and words from the Tajik lexicon, instead
     # of choosing a whole chunk mainly by small log-probability differences.
-    tokens = [core_token(token).lower() for token in re.findall(r"[^\\W_]+", text, flags=re.UNICODE)]
+    tokens = [core_token(token).lower() for token in re.findall(r"[^\W_]+", text, flags=re.UNICODE)]
     tajik_hits = 0
     for token in tokens:
         if not token:
@@ -1140,9 +1136,11 @@ def clean_glossary(text):
 
 
 def with_glossary(prompt, glossary):
+    """Groq reads 896 characters at most, so the base prompt gives way to the user's names."""
     if not glossary:
         return prompt
-    return (prompt + " " + ", ".join(glossary))[:400]
+    terms = ", ".join(glossary)[:400].rstrip(" ,")
+    return prompt[:890 - len(terms)].rstrip() + " " + terms
 
 
 def accept_fix(old, new, min_similarity=0.6):
@@ -1215,8 +1213,10 @@ def glossary_fixes(words, glossary):
             continue
         for term in terms:
             same = tg_key(core) == tg_key(term)
+            # Guessing is only safe for names; an ordinary word must differ in letters alone.
             close = (
-                len(core) >= 4
+                term[:1].isupper()
+                and len(core) >= 4
                 and abs(len(core) - len(term)) <= 2
                 and difflib.SequenceMatcher(
                     None, tg_key(core), tg_key(term)
@@ -1229,11 +1229,13 @@ def glossary_fixes(words, glossary):
     return count
 
 
-async def llm_fixes(words, language, glossary):
+async def llm_fixes(words, language, glossary, second=""):
     """Ask the LLM for single-word spelling fixes. Returns {index: new_word}."""
     if not (CORRECT_LLM and LLM_API_KEY and LLM_CHAT_URL) or len(words) < 3:
         return {}
-    numbered = " ".join(f"{i}:{w['word']}" for i, w in enumerate(words[:260]))
+    numbered = " ".join(f"{i}:{w['word']}" for i, w in enumerate(words[:400]))
+    if second:
+        numbered += "\n\nA second recogniser heard the same speech as: " + second[:3000]
     hint = ""
     if glossary:
         hint = " Preferred spellings of names and terms: " + ", ".join(glossary) + "."
@@ -1252,6 +1254,7 @@ async def llm_fixes(words, language, glossary):
                     "Do not translate, paraphrase, formalize colloquial speech, invent content, or change correct words just for style. "
                     "Replace a token with its corrected one-word form only; never merge, split, add or remove tokens because each token has a fixed timestamp. "
                     "Preserve punctuation and capitalization where possible. Examples: имрӯз, тоҷикӣ, мешавад, ки, мегӯям, фаҳмидам, ҳозир, кӯмак, зиндагӣ, донишҷӯ, Тоҷикистон, Хуҷанд (only when those words were spoken). "
+                    "If a second recogniser's version is given, use it to decide what was really said where the two differ. "
                     "If uncertain, leave the token unchanged." + hint + " Answer only with JSON: "
                     '{"fixes":[{"i":word index,"w":"corrected word"}]}. '
                     'Return {"fixes":[]} if nothing is clearly wrong.'                ),
@@ -1281,11 +1284,11 @@ async def llm_fixes(words, language, glossary):
         return {}
 
 
-async def correct_transcript(words, language, glossary):
+async def correct_transcript(words, language, glossary, second=""):
     """Dictionary, glossary and LLM spelling fixes. Never changes timings or word count."""
     changed = dictionary_fixes(words)
     changed += glossary_fixes(words, glossary or [])
-    fixes = await llm_fixes(words, language, glossary or [])
+    fixes = await llm_fixes(words, language, glossary or [], second)
     limit = max(3, int(len(words) * 0.25))
     for index, new in sorted(fixes.items())[:limit]:
         item = words[index]
@@ -1301,20 +1304,95 @@ async def correct_transcript(words, language, glossary):
 
 
 
+async def elevenlabs_transcribe(client, audio_path, language, glossary):
+    """Word timings from ElevenLabs Scribe; None when it is off or fails (Groq is used then)."""
+    if not ELEVENLABS_API_KEY:
+        return None
+    for model in ELEVENLABS_STT_MODELS:
+        data = {
+            "model_id": model, "timestamps_granularity": "word",
+            "tag_audio_events": "false", "diarize": "false",
+            "language_code": "rus" if language == "ru" else "tgk",
+        }
+        if language == "tg_ru":
+            if model == "scribe_v3":
+                data["secondary_language_codes"] = ["rus"]
+            else:
+                data.pop("language_code")
+        terms = [t for t in glossary or [] if len(t.split()) <= 5]
+        if terms:
+            data["keyterms"] = terms
+        try:
+            with open(audio_path, "rb") as audio_file:
+                response = await client.post(
+                    ELEVENLABS_STT_URL, headers={"xi-api-key": ELEVENLABS_API_KEY}, data=data,
+                    files={"file": (Path(audio_path).name, audio_file, "audio/mpeg")},
+                )
+            if response.status_code != 200:
+                logger.error("ElevenLabs %s: HTTP %s %s", model, response.status_code, response.text[:300])
+                if response.status_code in (401, 402, 403, 429):
+                    return None
+                continue
+            words = [
+                {"word": w["text"], "start": w["start"], "end": w["end"],
+                 "low": float(w.get("logprob") or 0) < -1.0}
+                for w in response.json().get("words") or []
+                if w.get("type") == "word" and w.get("start") is not None and w.get("end") is not None
+            ]
+            letters = [c for w in words for c in w["word"] if c.isalpha()]
+            cyrillic = sum("\u0400" <= c <= "\u04ff" for c in letters)
+            if letters and cyrillic >= 0.5 * len(letters):
+                return words
+            logger.warning("ElevenLabs %s returned no usable Cyrillic text", model)
+        except Exception:
+            logger.warning("ElevenLabs %s failed", model, exc_info=True)
+    return None
+
+
 async def transcribe_video(audio_path, work_dir, language, audio_duration, report,
                            model=None, glossary=None):
     """Return (words, detected_ranges)."""
+    timeout = httpx.Timeout(180.0, connect=20.0, write=60.0, read=180.0)
+    if ELEVENLABS_API_KEY:
+        report(30, "Распознаём речь")
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            words = await elevenlabs_transcribe(client, audio_path, language, glossary)
+        words = normalize_words(clean_script(words or []))
+        if words:
+            for item in words:
+                item["lang"] = "ru" if language == "ru" else "tg"
+            report(85, "Проверяем орфографию")
+            # Scribe already spells well and the speech may be mixed: no dictionary replacement.
+            glossary_fixes(words, glossary or [])
+            report(90, "Выбираем ключевые слова")
+            await mark_keywords(words)
+            return words, [{"start": 0.0, "end": audio_duration, "lang": language}]
+
     if not GROQ_API_KEY:
         raise UserError("GROQ_API_KEY не настроен на сервере.", 503)
 
-    timeout = httpx.Timeout(180.0, connect=20.0, write=60.0, read=180.0)
-
+    second = ""
     async with httpx.AsyncClient(timeout=timeout) as client:
         if language in ("tg", "ru"):
             prompt = with_glossary(TG_PROMPT if language == "tg" else RU_PROMPT, glossary)
             report(30, "Распознаём речь")
-            result = await groq_transcribe(client, audio_path, language, prompt, model)
-            parsed = parse_groq_result(result, 0.0, prompt)
+            if language == "tg":
+                # Two hearings: told that it is Tajik, and free. The better one is used, the
+                # other one helps the proofreader where they differ.
+                results = await asyncio.gather(
+                    groq_transcribe(client, audio_path, "tg", prompt, model),
+                    groq_transcribe(client, audio_path, "", prompt, model),
+                    return_exceptions=True,
+                )
+                good = [parse_groq_result(r, 0.0, prompt) for r in results if isinstance(r, dict)]
+                if not good:
+                    raise results[0]
+                good.sort(key=script_score, reverse=True)
+                parsed = good[0]
+                second = good[1]["text"] if len(good) > 1 and good[1]["text"] != parsed["text"] else ""
+            else:
+                result = await groq_transcribe(client, audio_path, language, prompt, model)
+                parsed = parse_groq_result(result, 0.0, prompt)
             words = parsed["words"]
             for item in words:
                 item["lang"] = language
@@ -1380,7 +1458,7 @@ async def transcribe_video(audio_path, work_dir, language, audio_duration, repor
         raise UserError("Не удалось распознать речь в видео.", 422)
 
     report(85, "Проверяем орфографию")
-    await correct_transcript(words, language, glossary)
+    await correct_transcript(words, language, glossary, second)
     report(90, "Выбираем ключевые слова")
     await mark_keywords(words)
     return words, detected
@@ -2272,7 +2350,7 @@ def build_ass(words, style_name, width, height, output_path,
 
     header = (
         "[Script Info]\n"
-        "Title: GAPCUT AI\n"
+        "Title: OSONI МОНТАЖ\n"
         "ScriptType: v4.00+\n"
         "WrapStyle: 0\n"
         "ScaledBorderAndShadow: yes\n"
@@ -2713,6 +2791,12 @@ async def llm_json(client, system, user):
             headers={"Authorization": f"Bearer {LLM_API_KEY}"},
             json=payload,
         )
+        if response.status_code == 429:
+            with suppress(ValueError):
+                await asyncio.sleep(min(20.0, max(1.0, float(response.headers.get("retry-after", "5")))))
+            response = await client.post(
+                LLM_CHAT_URL, headers={"Authorization": f"Bearer {LLM_API_KEY}"}, json=payload,
+            )
         if response.status_code in (400, 404, 415, 422):
             # Some models behind OpenAI-compatible gateways do not support JSON mode.
             payload.pop("response_format")
@@ -3989,6 +4073,33 @@ async def plan_neon(words, duration, contact=""):
         )
 
 
+def share_screen(cards, beats, text_beats, duration):
+    """Pictures and full-screen graphics must not fight for the same moment.
+
+    A picture moves up to 2 s to a free place. If there is none it replaces the graphic,
+    except the opening title and the final contact panel."""
+    kept = []
+
+    def clashes(start, length):
+        return [b for b in beats if b["type"] in text_beats
+                and b["start"] - 0.2 < start + length and start < b["end"] + 0.2]
+
+    for card in sorted(cards, key=lambda c: c["at"]):
+        length, places = card.get("len", 1.9), []
+        for shift in (0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2):
+            at = card["at"] + shift
+            near = any(at < k["at"] + k.get("len", 1.9) + 1 and k["at"] < at + length + 1 for k in kept)
+            hit = clashes(at, length)
+            fixed = any(b is beats[0] or b is beats[-1] or b["type"] == "cta" for b in hit)
+            if 0.8 <= at <= duration - 0.3 - length and not near and not fixed:
+                places.append((len(hit), at, hit))
+        if places:
+            _, at, hit = min(places, key=lambda p: p[0])  # the first one among equals
+            beats = [b for b in beats if not any(b is h for h in hit)]
+            kept.append(dict(card, at=at))
+    return kept, beats
+
+
 async def render_video(
     input_path, output_path, work_dir, words, style_name, video_format,
     info, duration, report, options=None,
@@ -4094,14 +4205,10 @@ async def render_video(
         if studio:
             neon_beats = studio_style.adapt(neon_beats, style_name)
         text_beats = studio_style.TEXT_BEATS if studio else neon_style.TEXT_BEATS
-        # Full-screen graphics and stock footage must not fight for the same moment.
-        busy = [(b["start"] - 0.2, b["end"] + 0.2) for b in neon_beats
-                if b["type"] in text_beats]
-        options = dict(
-            options, fx=False, trans_points=[], zoom_amount=0.05,
-            cards=[c for c in options.get("cards") or []
-                   if not any(a < c["at"] + c.get("len", 1.9) and c["at"] < b for a, b in busy)],
+        cards, neon_beats = share_screen(
+            options.get("cards") or [], neon_beats, text_beats, duration
         )
+        options = dict(options, fx=False, trans_points=[], zoom_amount=0.05, cards=cards)
 
     mood = None
     music_setting = options.get("music") or "off"
@@ -4372,12 +4479,12 @@ def new_work_dir():
     return work_dir
 
 
-async def save_upload(file, work_dir):
+async def save_upload(file, work_dir, name="input", limit=MAX_INPUT_SIZE):
     # Accept common video containers/codecs supported by the installed FFmpeg.
     # Keep a sanitized original suffix so ffprobe/ffmpeg can recognize the container.
     raw_extension = Path((file.filename or "video.mp4").lower()).suffix
     extension = raw_extension if raw_extension in ALLOWED_EXTENSIONS else ".video"
-    input_path = Path(work_dir) / f"input{extension}"
+    input_path = Path(work_dir) / f"{name}{extension}"
     total = 0
 
     with input_path.open("wb") as destination:
@@ -4386,10 +4493,10 @@ async def save_upload(file, work_dir):
             if not chunk:
                 break
             total += len(chunk)
-            if total > MAX_INPUT_SIZE:
+            if total > limit:
                 raise HTTPException(
                     status_code=413,
-                    detail="Размер видео не должен превышать 100 MB.",
+                    detail="Видео слишком большие. Одно — до 100 МБ, несколько вместе — до 200 МБ.",
                 )
             destination.write(chunk)
 
@@ -4414,6 +4521,84 @@ async def inspect_video(input_path):
         raise UserError("В видео нет звука, поэтому речь распознать нельзя.")
 
     return info, duration
+
+
+async def inspect_takes(paths):
+    """Check several clips; returns [{path, info, duration, audio}]."""
+    takes = []
+    for path in paths:
+        info, duration = await get_video_info(path)
+        has_video, has_audio, _, _ = probe_summary(info)
+        if not has_video:
+            raise UserError("В одном из файлов нет видеодорожки.")
+        takes.append({"path": path, "info": info, "duration": duration, "audio": has_audio})
+    if sum(t["duration"] for t in takes) > MAX_TAKES_DURATION:
+        raise UserError(f"Все кадры вместе не должны быть длиннее {MAX_TAKES_DURATION // 60} минут.", 413)
+    if not any(t["audio"] for t in takes):
+        raise UserError("В видео нет звука, поэтому речь распознать нельзя.")
+    return takes
+
+
+async def join_takes_audio(job):
+    """One audio track for all clips, so that speech is recognised with the full context."""
+    work_dir, names = job["dir"], []
+    for index, take in enumerate(job["takes"]):
+        names.append(f"take_{index}.wav")
+        await run_command(assemble.audio_command(
+            take["path"], take["audio"], take["duration"], work_dir / names[-1]
+        ), timeout=180, cwd=work_dir)
+    (work_dir / "audio.txt").write_text("".join(f"file '{n}'\n" for n in names))
+    joined = work_dir / "takes.wav"
+    await run_command(assemble.join_command(work_dir / "audio.txt", joined, True), timeout=60, cwd=work_dir)
+    for name in names:
+        (work_dir / name).unlink(missing_ok=True)
+    return joined
+
+
+async def assemble_takes(job, words, report):
+    """Remove bad takes and put the rest together. Returns the words on the new timeline."""
+    takes, work_dir = job["takes"], job["dir"]
+    lengths = [t["duration"] for t in takes]
+    phrases = assemble.make_phrases(words, lengths)
+    answer = None
+    if LLM_API_KEY and LLM_CHAT_URL and len(phrases) > 1:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            raw = await llm_json(
+                client, assemble.SYSTEM_PROMPT, assemble.prompt_for(phrases, len(takes), MAX_DURATION)
+            )
+        answer = assemble.read_answer(raw, phrases, len(takes))
+    source = "llm" if answer else "rules"
+    removed, order = answer or (assemble.repeated_phrases(phrases), list(range(len(takes))))
+    segments, shortened = assemble.plan(phrases, lengths, removed, order, MAX_DURATION)
+    if not segments or assemble.keeps_all(segments, lengths):
+        return words
+
+    _, _, width, height = probe_summary(takes[0]["info"])
+    width, height = get_output_size(job.get("render_format", "9:16"), width, height)
+    offsets = assemble.clip_offsets(lengths)
+    names = []
+    for index, (start, end) in enumerate(segments):
+        report(92, f"Собираем ролик ({index + 1}/{len(segments)})")
+        clip = assemble.clip_at((start + end) / 2, lengths)
+        names.append(f"part_{index}.mkv")
+        await run_command(assemble.segment_command(
+            takes[clip]["path"], takes[clip]["audio"], start - offsets[clip], end - start,
+            width, height, work_dir / names[-1],
+        ), timeout=400, cwd=work_dir)
+    (work_dir / "parts.txt").write_text("".join(f"file '{n}'\n" for n in names))
+    joined = work_dir / "assembled.mp4"
+    await run_command(assemble.join_command(work_dir / "parts.txt", joined), timeout=120, cwd=work_dir)
+    for name in names:
+        (work_dir / name).unlink(missing_ok=True)
+    info, duration = await get_video_info(joined)
+    for take in takes:  # the originals are not needed any more; free the small disk
+        Path(take["path"]).unlink(missing_ok=True)
+    touch(job, input=joined, info=info, duration=duration, assembled={
+        "clips": len(takes), "removed": len(removed), "shortened": shortened,
+        "before": round(sum(lengths), 1), "after": round(duration, 1),
+    })
+    logger.info("Job %s assembled (%s): %s", job["id"], source, job["assembled"])
+    return assemble.move_words(words, segments)
 
 
 # =========================================================
@@ -4456,6 +4641,7 @@ def public_job(job):
         "updated": int(job.get("updated", time.time())),
         "duration": round(job["duration"], 2),
         "error": job["error"],
+        "assembled": job.get("assembled"),
     }
     if job["status"] in ("transcribed", "rendering", "done") or job["lines"]:
         data["lines"] = job["lines"]
@@ -4510,13 +4696,22 @@ async def run_transcribe_job(job):
             work_dir = job["dir"]
             audio_path = work_dir / "audio.mp3"
 
-            await extract_audio(job["input"], audio_path, work_dir)
+            source = job["input"]
+            if len(job.get("takes") or []) > 1:
+                source = await join_takes_audio(job)
+            await extract_audio(source, audio_path, work_dir)
             words, detected = await transcribe_video(
                 audio_path, work_dir, job["language"], job["duration"], report,
                 job.get("model"), job.get("glossary"),
             )
 
-            report(95, "Подбираем карточки")
+            if job.get("takes"):
+                report(91, "Убираем лишнее")
+                words = await assemble_takes(job, words, report)
+                detected = [{"start": 0.0, "end": job["duration"], "lang": job["language"]}]
+                if not words:
+                    raise UserError("Не удалось распознать речь в видео.", 422)
+
             report(96, "Анализируем сцены")
             analysis = await analyze_scenes(words, job["duration"])
             cuts = await detect_visual_cuts(job["input"], work_dir, job["duration"])
@@ -4603,7 +4798,7 @@ async def deliver_to_chat(job):
                 _, _, width, height = probe_summary(info)
                 await bot.send_video(
                     chat_id=chat_id,
-                    video=FSInputFile(str(path), filename="GAPCUT_AI.mp4"),
+                    video=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
                     caption=caption, duration=int(duration), width=width, height=height,
                     supports_streaming=True,
                     # The default of 60 s is too short for a slow server connection.
@@ -4612,7 +4807,7 @@ async def deliver_to_chat(job):
             else:
                 await bot.send_document(
                     chat_id=chat_id,
-                    document=FSInputFile(str(path), filename="GAPCUT_AI.mp4"),
+                    document=FSInputFile(str(path), filename=VIDEO_FILE_NAME),
                     caption=caption, request_timeout=300,
                 )
             job["delivery"] = "sent"
@@ -4664,7 +4859,7 @@ async def run_render_job(job, style, video_format, lines, options):
                     error_text = str(render_error).lower()
                     if "trial_required" not in error_text and "api (402)" not in error_text:
                         raise
-                    # Renderster free trial has ended. Continue with GAPCUT's
+                    # Renderster free trial has ended. Continue with the
                     # built-in FFmpeg renderer instead of failing the user's job.
                     logger.warning(
                         "Renderster trial exhausted; falling back to local FFmpeg renderer for job %s",
@@ -4673,7 +4868,7 @@ async def run_render_job(job, style, video_format, lines, options):
                     use_local_renderer = True
 
             if use_local_renderer:
-                report(12, "GAPCUT AI муҳаррики дохилӣ монтаж мекунад")
+                report(12, "Монтируем видео")
                 if options.get("broll", "auto") != "off":
                     options = dict(options, cards=await fetch_broll_assets(
                         options.get("cards") or [], job["dir"]
@@ -4731,8 +4926,9 @@ async def lifespan(app_instance):
         logger.warning("No public HTTPS webhook URL found; using local polling fallback")
         polling_task = asyncio.create_task(run_polling_forever())
 
+    await setup_bot_menu()
     cleanup_task = asyncio.create_task(cleanup_loop())
-    logger.info("GAPCUT AI %s starting on port %s", VERSION, PORT)
+    logger.info("OSONI МОНТАЖ %s starting on port %s", VERSION, PORT)
     try:
         yield
     finally:
@@ -4746,7 +4942,7 @@ async def lifespan(app_instance):
         shutil.rmtree(BASE_DIR, ignore_errors=True)
 
 
-app = FastAPI(title="GAPCUT AI API", version=VERSION, lifespan=lifespan)
+app = FastAPI(title="OSONI МОНТАЖ API", version=VERSION, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -4779,7 +4975,7 @@ async def telegram_webhook(request: Request):
 async def home():
     return {
         "status": "ok",
-        "service": "GAPCUT AI",
+        "service": "OSONI МОНТАЖ",
         "version": VERSION,
         "languages": sorted(ALLOWED_LANGUAGES),
         "styles": sorted(ALLOWED_STYLES),
@@ -4793,13 +4989,13 @@ async def home():
 @app.post("/api/renderster/learn-style")
 async def learn_renderster_style(
     file: UploadFile = File(...),
-    style_name: str = Form("GAPCUT AI Reference"),
+    style_name: str = Form("OSONI МОНТАЖ Reference"),
     init_data: str = Form(""),
     x_init_data: str = Header(default=""),
 ):
     user = require_user(init_data, x_init_data)
     if str(user.get("id")) != "5475524665":
-        raise HTTPException(status_code=403, detail="Танҳо соҳиби GAPCUT AI метавонад услуб омӯзонад.")
+        raise HTTPException(status_code=403, detail="Танҳо соҳиби OSONI МОНТАЖ метавонад услуб омӯзонад.")
     if not RENDERSTER_API_KEY:
         raise HTTPException(status_code=503, detail="RENDERSTER_API_KEY танзим нашудааст.")
     suffix = Path(file.filename or "reference.mp4").suffix.lower()
@@ -5045,7 +5241,7 @@ async def generate_flux_cover(
         "the environment and scene visible behind it. "
         "Do not render any writing: no text, letters, words, numbers, pseudo-text, gibberish, captions, labels, "
         "logos, watermarks, signs, billboards, readable screens, posters or typography. Screens may show only "
-        "abstract nonverbal graphics. GAPCUT will add the exact headline separately. "
+        "abstract nonverbal graphics. The app will add the exact headline separately. "
         "The final result should feel like a high-end cinematic Reels cover: clear subject, beautiful blurred "
         "environment, topic-specific storytelling, strong composition, and no extra text."
     )
@@ -5085,7 +5281,7 @@ async def generate_flux_cover(
         final_bytes = _compose_cover_image(generated_bytes, title)
         logger.info("Cloudflare FLUX Reels cover generated for Telegram user %s", user["id"])
         return Response(content=final_bytes, media_type="image/jpeg", headers={
-            "Content-Disposition": 'inline; filename="GAPCUT_FLUX_Cover.jpg"',
+            "Content-Disposition": 'inline; filename="OSONI_FLUX_Cover.jpg"',
             "Cache-Control": "no-store",
         })
     except HTTPException:
@@ -5132,7 +5328,7 @@ async def scriptwriter_chat(
     clean_history = clean_history[-20:]
 
     system_prompt = (
-        "You are GAPCUT AI Scriptwriter, a professional short-form video screenwriter and creative strategist. "
+        "You are OSONI МОНТАЖ Scriptwriter, a professional short-form video screenwriter and creative strategist. "
         "Reply naturally in the user's language (standard Tajik Cyrillic, Russian, or English). "
         "Ask exactly one concise, useful question at a time; do not send a questionnaire. "
         "Discover topic, audience, platform, duration, language, tone and goal only when needed. "
@@ -5203,7 +5399,7 @@ async def run_ai_agents(
     init_data: str = Form(""),
     x_init_data: str = Header(default=""),
 ):
-    """Run the GAPCUT AI multi-agent creative pipeline."""
+    """Run the OSONI МОНТАЖ multi-agent creative pipeline."""
     require_user(init_data, x_init_data)
     if not (LLM_API_KEY and LLM_CHAT_URL):
         raise HTTPException(
@@ -5284,7 +5480,7 @@ async def generate_standalone_image(
     }
 
     # OVHcloud's free anonymous SDXL endpoint is limited to 2 requests/minute/IP/model.
-    # Keep a 31-second local cooldown so GAPCUT does not exceed that published limit.
+    # Keep a 31-second local cooldown so the bot does not exceed that published limit.
     async with IMAGE_GENERATION_LOCK:
         now = time.monotonic()
         wait = 31.0 - (now - IMAGE_GENERATION_LAST_REQUEST)
@@ -5359,7 +5555,7 @@ async def generate_standalone_image(
                 content=image_bytes,
                 media_type="image/jpeg",
                 headers={
-                    "Content-Disposition": 'inline; filename="GAPCUT_AI_photo.jpg"',
+                    "Content-Disposition": 'inline; filename="OSONI_AI_photo.jpg"',
                     "Cache-Control": "no-store",
                 },
             )
@@ -5380,7 +5576,14 @@ async def generate_standalone_image(
 
 @app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
-    return {"status": "healthy", "service": "GAPCUT AI", "version": VERSION}
+    return {
+        "status": "healthy", "service": BRAND, "version": VERSION,
+        # Only whether a key is set, so that the owner can check the server settings.
+        "features": {
+            "speech": bool(GROQ_API_KEY), "speech_elevenlabs": bool(ELEVENLABS_API_KEY),
+            "ai_editor": bool(LLM_API_KEY and LLM_CHAT_URL), "images": bool(PIXABAY_API_KEY),
+        },
+    }
 
 @app.get("/api/me")
 async def api_me(
@@ -5446,7 +5649,7 @@ async def api_process(
         return FileResponse(
             path=str(output_path),
             media_type="video/mp4",
-            filename="GAPCUT_AI.mp4",
+            filename=VIDEO_FILE_NAME,
             background=BackgroundTask(shutil.rmtree, str(work_dir), ignore_errors=True),
         )
 
@@ -5485,7 +5688,7 @@ async def list_jobs(
 
 @app.post("/api/jobs", status_code=202)
 async def create_job(
-    file: UploadFile = File(...),
+    file: list[UploadFile] = File(...),
     language: str = Form("tg_ru"),
     quality: str = Form("fast"),
     glossary: str = Form(""),
@@ -5495,6 +5698,9 @@ async def create_job(
 ):
     user = require_user(init_data, x_init_data)
     language = clean_language(language)
+    files = file
+    if len(files) > MAX_CLIPS:
+        raise HTTPException(status_code=400, detail=f"Можно выбрать не больше {MAX_CLIPS} видео.")
     model = GROQ_MODEL_BEST if str(quality).strip().lower() == "best" else GROQ_MODEL
     glossary_terms = clean_glossary(glossary)
 
@@ -5542,8 +5748,19 @@ async def create_job(
 
     work_dir = new_work_dir()
     try:
-        input_path = await save_upload(file, work_dir)
-        info, duration = await inspect_video(input_path)
+        paths, left = [], MAX_TAKES_SIZE if len(files) > 1 else MAX_INPUT_SIZE
+        for index, item in enumerate(files):
+            paths.append(await save_upload(item, work_dir, f"input_{index}", left))
+            left -= paths[-1].stat().st_size
+        input_path = paths[0]
+        if len(paths) > 1:
+            takes = await inspect_takes(paths)
+            info, duration = takes[0]["info"], sum(t["duration"] for t in takes)
+        else:
+            info, duration = await inspect_video(input_path)
+            takes = [{"path": input_path, "info": info, "duration": duration, "audio": True}]
+            if str(cfg.get("clean", "1")) == "0":
+                takes = []
     except UserError as error:
         shutil.rmtree(work_dir, ignore_errors=True)
         raise HTTPException(status_code=error.status_code, detail=error.message)
@@ -5555,15 +5772,18 @@ async def create_job(
         shutil.rmtree(work_dir, ignore_errors=True)
         raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера.")
     finally:
-        await file.close()
+        for item in files:
+            await item.close()
 
     job_id = uuid.uuid4().hex
     job = {
         "id": job_id,
         "user_id": user["id"],
-        "filename": Path(file.filename or "video").name[:120],
+        "filename": Path(files[0].filename or "video").name[:100]
+        + (f" +{len(files) - 1}" if len(files) > 1 else ""),
         "dir": work_dir,
         "input": input_path,
+        "takes": takes,
         "info": info,
         "duration": duration,
         "language": language,
@@ -5700,7 +5920,7 @@ async def download_job(
     return FileResponse(
         path=str(output),
         media_type="video/mp4",
-        filename="GAPCUT_AI.mp4",
+        filename=VIDEO_FILE_NAME,
     )
 
 
@@ -5743,7 +5963,7 @@ async def download_by_link(job_id: str, token: str = Query(default="")):
         raise HTTPException(status_code=404, detail="Видео не найдено или истекло.")
     touch(job)
     return FileResponse(
-        path=str(output), media_type="video/mp4", filename="GAPCUT_AI.mp4",
+        path=str(output), media_type="video/mp4", filename=VIDEO_FILE_NAME,
         headers={"Access-Control-Allow-Origin": "https://web.telegram.org"},
     )
 
@@ -5828,7 +6048,7 @@ async def create_cover(
             Path(previous).unlink()
     job["cover_file"] = str(path)
     touch(job)
-    return FileResponse(str(path), media_type="image/jpeg", filename="GAPCUT_cover.jpg")
+    return FileResponse(str(path), media_type="image/jpeg", filename="OSONI_cover.jpg")
 
 
 # =========================================================

@@ -1,4 +1,4 @@
-"""GAPCUT AI "Neon Glass" edit style.
+"""OSONI МОНТАЖ "Neon Glass" edit style.
 
 plan_beats()  decides what appears on screen and when (LLM, with a rule-based fallback).
 sound_cues()  gives sound effects that match those beats.
@@ -136,7 +136,11 @@ def split_groups(words, max_words=6, max_gap=0.45):
                 continue
         gap = 0 if last else words[i + 1]["start"] - word["end"]
         ends = word["word"].rstrip().endswith((".", "!", "?", "…", ","))
-        if last or i + 1 in borders or i - first + 1 >= max_words or gap > max_gap or (ends and i > first):
+        full = i - first + 1 >= max_words
+        if full and not last and i - first + 1 == max_words and gap <= max_gap and not ends and \
+                words[i + 1]["word"].rstrip().endswith((".", "!", "?", "…")):
+            full = False  # do not leave the last word of a sentence for the next group
+        if last or i + 1 in borders or full or gap > max_gap or (ends and i > first):
             groups.append((first, i))
             first = i + 1
     return groups
