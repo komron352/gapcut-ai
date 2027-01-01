@@ -258,13 +258,15 @@ footer{color:#8e829f}
   </div>
   <div class="control-sub">Ранги калимаҳои муҳим</div>
   <div class="choice-strip" id="colorChoices">
+    <button class="choice color-choice" data-color="FF2A1F"><i class="dot" style="background:#ff2a1f"></i> Сурх</button>
     <button class="choice color-choice" data-color="FFC94A"><i class="dot" style="background:#ffc94a"></i> Янтарь</button>
     <button class="choice color-choice active" data-color="4AA8FF"><i class="dot" style="background:#4aa8ff"></i> Лазурь</button>
     <button class="choice color-choice" data-color="A8E632"><i class="dot" style="background:#a8e632"></i> Лайм</button>
     <button class="choice color-choice" data-color="FF5E9C"><i class="dot" style="background:#ff5e9c"></i> Розовый</button>
     <button class="choice color-choice" data-color="FFFFFF"><i class="dot" style="background:#fff"></i> Белый</button>
   </div>
-  <div class="control-row"><div class="control-label">Ороиши субтитр</div><select class="value-select" id="captionStyle"><option value="brandly">Динамикӣ</option><option value="viral">Viral</option><option value="classic">Классикӣ</option><option value="cinema">Cinema</option><option value="podcast">Podcast</option><option value="karaoke">Karaoke</option><option value="minimal">Minimal</option></select></div>
+  <div class="control-row"><div class="control-label">Ороиши субтитр</div><select class="value-select" id="captionStyle"><option value="neon">✦ Neon Glass</option><option value="brandly" selected>Динамикӣ</option><option value="viral">Viral</option><option value="classic">Классикӣ</option><option value="cinema">Cinema</option><option value="podcast">Podcast</option><option value="karaoke">Karaoke</option><option value="minimal">Minimal</option></select></div>
+  <div id="contactRow" class="hidden" style="margin:10px 0"><div class="control-label">Тамос дар охири видео</div><div class="control-sub">WhatsApp, Telegram ё Instagram — дар панели охирин нишон дода мешавад</div><input id="contact" type="text" maxlength="28" placeholder="+992 ... ё @username" style="width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit;font:inherit"></div>
   <div class="control-row"><div class="control-label">Андозаи матн</div><select class="value-select" id="captionSize"><option value="s">Хурд</option><option value="m">Миёна</option><option value="l" selected>Калон</option></select></div>
   <div class="control-row"><div class="control-label">Ҷойгиршавӣ</div><select class="value-select" id="captionPosition"><option value="auto">Автоматӣ</option><option value="center">Марказ</option><option value="top">Боло</option></select></div>
   <div class="control-row"><div><div class="control-label">Эмодзиҳо</div><div class="control-sub">Дар матн эмодзиҳои мувофиқ илова шаванд</div></div><button class="switch" data-setting="emojis"></button></div>
@@ -473,7 +475,13 @@ document.querySelectorAll(".switch").forEach(b=>b.onclick=()=>{
   settings[b.dataset.setting]=b.classList.contains("on");
 });
 $("format").onchange=e=>settings.format=e.target.value;
-$("captionStyle").onchange=e=>settings.style=e.target.value;
+$("captionStyle").onchange=e=>{
+  settings.style=e.target.value;
+  const neon=settings.style==="neon";
+  $("contactRow").classList.toggle("hidden",!neon);
+  // Neon Glass is designed around red; the user can still pick another colour afterwards.
+  if(neon) document.querySelector('[data-color="FF2A1F"]').click();
+};
 $("captionSize").onchange=e=>settings.captionSize=e.target.value;
 $("captionPosition").onchange=e=>settings.captionPosition=e.target.value;
 document.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-font]").forEach(x=>x.classList.toggle("active",x===b));settings.font=b.dataset.font;});
@@ -519,7 +527,8 @@ $("start").onclick=async()=>{
       anim_out:settings.captions?"auto":"",
       trans:"auto",
       font:settings.font||"Montserrat",
-      fontmix:"1"
+      fontmix:"1",
+      contact:settings.style==="neon"?$("contact").value.trim():""
     };
     const upload=new FormData();
     upload.append("file",selectedFile,selectedFile.name);

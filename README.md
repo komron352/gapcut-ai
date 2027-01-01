@@ -35,3 +35,18 @@ Official references:
 - https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/
 - https://developers.cloudflare.com/workers-ai/platform/pricing/
 - https://developers.cloudflare.com/workers-ai/get-started/rest-api/
+
+## Neon Glass edit style
+
+`style=neon` (module `neon_style.py`) adds motion graphics on top of the normal cut: a typed search bar,
+big titles behind the speaker's head, icon cards, a full-screen number card, word captions and a final
+call-to-action panel with the contact entered in the editor.
+
+Environment variables:
+
+- `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` — OpenAI-compatible API that decides which graphic fits each
+  phrase. Strongly recommended: without it simple rules are used and the texts are less precise.
+- `NEON_LONG_EDGE` — output long edge, default `1280`. Use `960` on a very small server.
+
+Bundled in `assets/neon`: Inter font (SIL OFL, see `Inter-OFL.txt`) and Google's MediaPipe
+`selfie_segmenter.tflite` (Apache 2.0).
