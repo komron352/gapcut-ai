@@ -197,7 +197,7 @@ def segment_command(source, has_audio, start, length, width, height, output):
                    f"setsar=1,fps={FPS},format=yuv420p,tpad=stop_mode=clone:stop_duration=2",
             "-af", f"aresample=48000,aformat=channel_layouts=stereo,apad,"
                    f"afade=t=in:d=0.02,afade=t=out:st={fade:.3f}:d=0.02",
-            "-t", f"{length:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
+            "-t", f"{length:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
             "-c:a", "pcm_s16le", str(output)]
 
 
